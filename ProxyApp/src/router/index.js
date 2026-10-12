@@ -1,4 +1,5 @@
 import { createRouter, createWebHistory } from 'vue-router';
+import { Preferences } from '@capacitor/preferences';
 import { apiRequest } from '@/utils/api';
 
 const routes = [
@@ -62,7 +63,7 @@ const router = createRouter({
 
 // --- NAVIGATION GUARD (Bảo vệ Route) ---
 router.beforeEach(async (to, from, next) => {
-  const token = localStorage.getItem('token');
+  const { value: token } = await Preferences.get({ key: 'auth_token' });
   const isAuthenticated = !!token;
 
   // 1. Nếu Route yêu cầu đăng nhập mà chưa có token -> Đá về Login
@@ -90,7 +91,7 @@ router.beforeEach(async (to, from, next) => {
     } catch (error) {
       // Token lỗi hoặc hết hạn -> Xóa token và về login
       console.error('Admin check failed:', error);
-      localStorage.clear();
+      await Preferences.remove({ key: 'auth_token' });
       return next('/login');
     }
   }

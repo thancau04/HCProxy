@@ -101,6 +101,7 @@
 <script setup>
 import { ref } from 'vue';
 import { useRouter } from 'vue-router';
+import { Preferences } from '@capacitor/preferences';
 import { apiRequest } from '@/utils/api'; // Giả định helper của bạn ở đây
 import { 
   ToastProvider, 
@@ -167,8 +168,8 @@ const handleLogin = async () => {
       throw new Error('Invalid response from server');
     }
 
-    // Save Auth Data
-    localStorage.setItem('token', data.token);
+    // Save Auth Data with @capacitor/preferences
+    await Preferences.set({ key: 'auth_token', value: data.token });
     localStorage.setItem('userId', data.id);
     localStorage.setItem('username', username.value.trim());
 

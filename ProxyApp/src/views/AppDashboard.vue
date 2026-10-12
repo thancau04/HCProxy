@@ -221,6 +221,7 @@
 <script setup>
 import { ref, onMounted, watch } from 'vue';
 import { useRouter } from 'vue-router';
+import { Preferences } from '@capacitor/preferences';
 import { apiRequest, copyToClipboard as copyUtil } from '@/utils/api';
 import ServerInfo from '@/components/ServerInfo.vue';
 
@@ -262,7 +263,8 @@ const checkAdminStatus = async () => {
   }
 };
 
-const logout = () => {
+const logout = async () => {
+  await Preferences.remove({ key: 'auth_token' });
   localStorage.clear();
   router.push('/login');
 };

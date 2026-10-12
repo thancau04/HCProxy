@@ -117,6 +117,7 @@
 <script setup>
 import { ref } from 'vue';
 import { useRouter } from 'vue-router';
+import { Preferences } from '@capacitor/preferences';
 import { apiRequest } from '@/utils/api';
 import { 
   ToastProvider, 
@@ -193,7 +194,7 @@ const handleRegister = async () => {
     }
 
     // Auto Login
-    localStorage.setItem('token', data.token);
+    await Preferences.set({ key: 'auth_token', value: data.token });
     localStorage.setItem('userId', data.id);
     localStorage.setItem('username', username.value.trim());
 
