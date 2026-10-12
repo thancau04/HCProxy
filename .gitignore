@@ -24,9 +24,27 @@ profile.cov
 go.work
 go.work.sum
 
-# env file
+# env file & secrets
 .env
+.env.*
+!.env.example
+*.local
+
+# Monorepo dependencies & build outputs
+node_modules/
+dist/
+/dist
+bin/
+obj/
+*.suo
+*.user
 
 # Editor/IDE
-# .idea/
-# .vscode/
+.vs/
+.idea/
+.vscode/
+
+# Logs
+*.log
+npm-debug.log*
+yarn-debug.log*
