@@ -48,3 +48,13 @@ obj/
 *.log
 npm-debug.log*
 yarn-debug.log*
+
+# Proxy runtime artifacts (SQLite DB, TLS certs, tunnels, logs)
+*.db
+*.db-shm
+*.db-wal
+*.pfx
+access_log.txt
+ngrok.yml
+test/test_meta.json
+*.docx
