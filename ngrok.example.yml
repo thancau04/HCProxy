@@ -1,0 +1,13 @@
+version: "3"
+agent:
+    authtoken: <YOUR_NGROK_AUTHTOKEN>
+tunnels:
+  web1:
+    proto: http
+    addr: 127.0.0.1:58982
+  web2:
+    proto: http
+    addr: 127.0.0.1:58983
+  web3:
+    proto: http
+    addr: 127.0.0.1:58984
