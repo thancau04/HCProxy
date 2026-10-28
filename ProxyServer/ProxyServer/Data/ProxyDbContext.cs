@@ -1,4 +1,4 @@
-using Microsoft.EntityFrameworkCore;
+﻿using Microsoft.EntityFrameworkCore;
 using System.ComponentModel.DataAnnotations;
 using System.Data;
 
@@ -71,4 +71,23 @@ namespace ProxyServer.Data
         public bool IsForwardEnabled { get; set; } // Mặc định false
         public User? User { get; set; } // Nullable
     }
+
+    public class Log
+    {
+        [Key]
+        public int Id { get; set; }
+        public int ProxyId { get; set; }
+        public string? Timestamp { get; set; } // Nullable
+        public string? ClientIP { get; set; } // Nullable
+        public int ClientPort { get; set; }
+        public string? Domain { get; set; } // Nullable
+        public string? Method { get; set; } // Nullable
+        public string? Request { get; set; } // Nullable
+        public long Bytes { get; set; }
+        public long ResponseTime { get; set; }
+        public string? Status { get; set; } // Nullable
+        public Proxy? Proxy { get; set; } // Nullable
+    }
 }
+
+// th
