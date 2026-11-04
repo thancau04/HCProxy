@@ -216,6 +216,184 @@ namespace ProxyServer.Services
             }
         }
 
+        public async Task<bool> CreateProxyAsync(int port, int userId)
+        {
+            using var scope = _scopeFactory.CreateScope();
+            var dbContext = scope.ServiceProvider.GetRequiredService<ProxyDbContext>();
+
+            var existingProxy = await dbContext.Proxies.FirstOrDefaultAsync(p => p.Port == port);
+            if (existingProxy != null)
+            {
+                if (existingProxy.UserId != userId)
+                    throw new InvalidOperationException($"Port {port} has already been used by another user.");
+                else
+                    throw new InvalidOperationException($"Port {port} already exists. Please create with another port.");
+            }
+
+            try
+            {
+                var proxy = new Proxy
+                {
+                    UserId = userId,
+                    Port = port,
+                    AllowedDomains = JsonSerializer.Serialize(new List<string>()),
+                    BlockedDomains = JsonSerializer.Serialize(new List<string>()),
+                    UseWhitelistMode = false,
+                    AllowedMethods = JsonSerializer.Serialize(new List<string>()),
+                    BandwidthLimit = 0,
+                    StartTime = null,
+                    EndTime = null,
+                    IsRunning = false,
+                    ForwardProxy = null,
+                    IsForwardEnabled = false
+                };
+
+                dbContext.Proxies.Add(proxy);
+                await dbContext.SaveChangesAsync();
+
+                return true;
+            }
+            catch (Exception ex)
+            {
+                throw new Exception($"Failed to create proxy on port {port}: {ex.Message}", ex);
+            }
+        }
+
+        public async Task<bool> StartProxyAsync(int port, int userId)
+        {
+            using var scope = _scopeFactory.CreateScope();
+            var dbContext = scope.ServiceProvider.GetRequiredService<ProxyDbContext>();
+
+            var dbProxy = await dbContext.Proxies.FirstOrDefaultAsync(p => p.Port == port);
+            if (dbProxy == null)
+                throw new InvalidOperationException($"Port {port} not found in database.");
+
+            if (dbProxy.UserId != userId)
+                throw new InvalidOperationException($"You are not the owner of port {port}.");
+
+            if (dbProxy.IsRunning && _activeListeners.ContainsKey(port))
+                return false;
+
+            try
+            {
+                if (_activeListeners.TryRemove(port, out var existing))
+                {
+                    existing.Cts.Cancel();
+                    existing.Listener.Stop();
+                }
+// Khởi tạo điểm lắng nghe (Socket Binding & Listening):
+// Hệ thống dùng lớp TcpListener(_localIp, port) để yêu cầu Hệ điều hành cấp phát một cổng mạng vật lý và chuyển cổng đó sang trạng thái LISTEN.
+                var listener = new TcpListener(_localIp, port);
+                listener.Start();
+// Sau khi Socket đã mở thành công ở chế độ Lắng nghe, service tạo ra một ProxyConfig mới và một TokenSource (cts) để quản lý vòng đời của tác vụ xử lý proxy này
+                var config = new ProxyConfig(dbProxy);
+                var cts = new CancellationTokenSource();
+                _activeListeners.TryAdd(port, (listener, config, cts));
+// Cập nhật trạng thái IsRunning trong Cả hai nơi: Config và Database
+                config.IsRunning = true;
+                dbProxy.IsRunning = true;
+                await dbContext.SaveChangesAsync();
+// Khởi tạo luồng xử lý (Asynchronous Proxy Handling):
+// Hàm HandleProxyAsync được gọi trong một luồng riêng biệt (_ = Task.Run(...)). Luồng này sẽ tiếp tục chạy nền để lắng nghe và xử lý các kết nối đến cổng proxy đã mở.
+                _ = Task.Run(() => HandleProxyAsync(port, listener, config, cts.Token));
+
+                return true;
+            }
+            catch (Exception ex)
+            {
+                throw new Exception($"Failed to start proxy on port {port}: {ex.Message}", ex);
+            }
+        }
+
+        public async Task<bool> StopProxyAsync(int port, int userId)
+        {
+            using var scope = _scopeFactory.CreateScope();
+            var dbContext = scope.ServiceProvider.GetRequiredService<ProxyDbContext>();
+
+            var dbProxy = await dbContext.Proxies.FirstOrDefaultAsync(p => p.Port == port);
+            if (dbProxy == null)
+                throw new InvalidOperationException($"Port {port} not found in database.");
+
+            if (dbProxy.UserId != userId)
+                throw new InvalidOperationException($"You are not the owner of port {port}.");
+
+            if (!_activeListeners.TryRemove(port, out var proxyEntry))
+                return false;
+
+            try
+            {
+                proxyEntry.Cts.Cancel();
+                proxyEntry.Listener.Stop();
+                proxyEntry.Config.IsRunning = false;
+                dbProxy.IsRunning = false;
+                await dbContext.SaveChangesAsync();
+
+                return true;
+            }
+            catch (Exception ex)
+            {
+                Console.WriteLine($"Failed to stop proxy on port {port}: {ex.Message}");
+                return false;
+            }
+        }
+
+        public async Task<bool> RemoveProxyAsync(int port, int userId)
+        {
+            using var scope = _scopeFactory.CreateScope();
+            var dbContext = scope.ServiceProvider.GetRequiredService<ProxyDbContext>();
+
+            var dbProxy = await dbContext.Proxies.FirstOrDefaultAsync(p => p.Port == port);
+            if (dbProxy == null)
+                throw new InvalidOperationException($"Port {port} not found in database.");
+
+            if (dbProxy.UserId != userId)
+                throw new InvalidOperationException($"You are not the owner of port {port}.");
+
+            if (_activeListeners.TryRemove(port, out var proxyEntry))
+            {
+                proxyEntry.Cts.Cancel();
+                proxyEntry.Listener.Stop();
+            }
+
+            try
+            {
+                dbContext.Proxies.Remove(dbProxy);
+                await dbContext.SaveChangesAsync();
+                return true;
+            }
+            catch (Exception ex)
+            {
+                Console.WriteLine($"Failed to remove proxy on port {port}: {ex.Message}");
+                return false;
+            }
+        }
+
+        public async Task DeleteProxyAsync(int port, int userId)
+        {
+            using var scope = _scopeFactory.CreateScope();
+            var dbContext = scope.ServiceProvider.GetRequiredService<ProxyDbContext>();
+
+            var dbProxy = await dbContext.Proxies.FirstOrDefaultAsync(p => p.Port == port);
+            if (dbProxy == null)
+                throw new InvalidOperationException($"Port {port} not found in database.");
+
+            if (dbProxy.UserId != userId)
+                throw new InvalidOperationException($"You are not the owner of port {port}.");
+
+            // Try to remove from active listeners, but don't throw if not found
+            if (_activeListeners.TryRemove(port, out var proxyEntry))
+            {
+                try
+                {
+                    proxyEntry.Cts.Cancel();
+                    proxyEntry.Listener.Stop();
+                }
+                catch (Exception ex)
+                {
+                    Console.WriteLine($"Failed to stop TcpListener for port {port}: {ex.Message}");
+                }
+            }
+        }
 
         public void Dispose()
         {
