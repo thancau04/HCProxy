@@ -395,6 +395,104 @@ namespace ProxyServer.Services
             }
         }
 
+        public ProxyConfig GetConfig(int port)
+        {
+            if (_activeListeners.TryGetValue(port, out var proxyEntry))
+                return proxyEntry.Config;
+
+            using var scope = _scopeFactory.CreateScope();
+            var dbContext = scope.ServiceProvider.GetRequiredService<ProxyDbContext>();
+            var proxy = dbContext.Proxies.FirstOrDefault(p => p.Port == port);
+            return proxy != null ? new ProxyConfig(proxy) : null;
+        }
+
+        public TcpListener GetListener(int port)
+        {
+            return _activeListeners.TryGetValue(port, out var proxy) ? proxy.Listener : null;
+        }
+
+        public async Task<List<(int Port, bool IsRunning, int UserId)>> GetProxyInfo()
+        {
+            using var scope = _scopeFactory.CreateScope();
+            var dbContext = scope.ServiceProvider.GetRequiredService<ProxyDbContext>();
+
+            var proxies = await dbContext.Proxies
+                .Select(p => new { p.Port, p.IsRunning, p.UserId })
+                .ToListAsync();
+            return proxies.Select(p => (p.Port, p.IsRunning, p.UserId)).ToList();
+        }
+
+        public Dictionary<string, string> GetServerInfo()
+        {
+            var info = new Dictionary<string, string>();
+            string hostName = Dns.GetHostName();
+            string selectedIp = null;
+
+            try
+            {
+                using var scope = _scopeFactory.CreateScope();
+                var dbContext = scope.ServiceProvider.GetRequiredService<ProxyDbContext>();
+                var config = dbContext.NetworkInterfaceConfigs.FirstOrDefault();
+                selectedIp = config?.SelectedIp;
+            }
+            catch (Exception ex)
+            {
+                Console.WriteLine($"Failed to retrieve selected IP from NetworkInterfaceConfig: {ex.Message}");
+            }
+
+            if (string.IsNullOrEmpty(selectedIp))
+            {
+                try
+                {
+                    var networkInterfaces = System.Net.NetworkInformation.NetworkInterface.GetAllNetworkInterfaces();
+                    var activeInterfaces = networkInterfaces
+                        .Where(n => n.OperationalStatus == System.Net.NetworkInformation.OperationalStatus.Up &&
+                                   n.NetworkInterfaceType != System.Net.NetworkInformation.NetworkInterfaceType.Loopback &&
+                                   !n.Name.StartsWith("VMware") &&
+                                   !n.Name.StartsWith("Virtual"));
+
+                    foreach (var networkInterface in activeInterfaces)
+                    {
+                        var ipProperties = networkInterface.GetIPProperties();
+                        var ipAddress = ipProperties.UnicastAddresses
+                            .FirstOrDefault(ip => ip.Address.AddressFamily == AddressFamily.InterNetwork)?.Address;
+
+                        if (ipAddress != null)
+                        {
+                            selectedIp = ipAddress.ToString();
+                            break;
+                        }
+                    }
+                }
+                catch (Exception ex)
+                {
+                    Console.WriteLine($"Failed to determine default IP: {ex.Message}");
+                }
+            }
+
+            info["HostName"] = hostName;
+            info["IP"] = selectedIp ?? "N/A";
+            return info;
+        }
+
+        public async Task<bool> ValidateTokenAsync(string token, int port)
+        {
+            using var scope = _scopeFactory.CreateScope();
+            var dbContext = scope.ServiceProvider.GetRequiredService<ProxyDbContext>();
+
+            var proxy = await dbContext.Proxies
+                .Include(p => p.User)
+                .FirstOrDefaultAsync(p => p.Port == port);
+            return proxy != null && proxy.User.Token == token;
+        }
+
+        public string GetLocalIp()
+        {
+            if (_localIp == null)
+                throw new InvalidOperationException("Local IP address is not initialized.");
+            return _localIp.ToString();
+        }
+
         public void Dispose()
         {
             Dispose(true);
