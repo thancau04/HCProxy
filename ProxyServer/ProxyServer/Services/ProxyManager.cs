@@ -493,6 +493,444 @@ namespace ProxyServer.Services
             return _localIp.ToString();
         }
 
+        private async Task HandleProxyAsync(int port, TcpListener listener, ProxyConfig config, CancellationToken cancellationToken)
+        {
+            try
+            {
+                while (!cancellationToken.IsCancellationRequested)
+                {
+                    var client = await listener.AcceptTcpClientAsync();
+                    _ = Task.Run(() => HandleClientAsync(client, config, cancellationToken));
+                }
+            }
+            catch (Exception ex)
+            {
+                Console.WriteLine($"Error in proxy on port {port}: {ex.Message}");
+            }
+        }
+
+        private async Task HandleClientAsync(TcpClient client, ProxyConfig config, CancellationToken cancellationToken)
+        {
+            string status = "Allowed";
+            try
+            {
+                IPEndPoint clientEndPoint = (IPEndPoint)client.Client.RemoteEndPoint;
+                string clientIP = clientEndPoint.Address.ToString();
+                int clientPort = clientEndPoint.Port;
+
+                long limitInBytes = (long)config.BandwidthLimit * 1024 * 1024;
+                long currentUsage = _portUsage.GetOrAdd(config.Port, 0);
+
+                if (config.BandwidthLimit > 0 && currentUsage >= limitInBytes)
+                {
+                    Console.WriteLine($"[Quota] Port {config.Port} blocked. Usage: {currentUsage}/{limitInBytes} Bytes (Limit: {config.BandwidthLimit} MB)");
+
+                    client.Close();
+                    await _logger.SaveAsync(config.Port, clientIP, clientPort, "", "", "", "Blocked (Quota Exceeded)", cancellationToken);
+                    return;
+                }
+
+                // --- 2. BỌC STREAM ĐỂ ĐẾM VÀ CẮT KẾT NỐI GIỮA CHỪNG ---
+                using (var networkStream = client.GetStream())
+                using (var clientStream = new MeteredStream(networkStream, (bytes) =>
+                {
+                    // 1. Cộng dồn dung lượng
+                    long newTotal = _portUsage.AddOrUpdate(config.Port, bytes, (k, v) => v + bytes);
+
+                    // 2. TÍNH TOÁN GIỚI HẠN (MB -> Bytes)
+                    long limitInBytes = (long)config.BandwidthLimit * 1024 * 1024;
+
+                    // 3. KIỂM TRA NGAY LẬP TỨC
+                    if (config.BandwidthLimit > 0 && newTotal >= limitInBytes)
+                    {
+                        // Nếu vượt quá giới hạn -> CẮT CỨNG KẾT NỐI
+                        // Việc close client sẽ khiến các hàm ReadAsync/WriteAsync bên dưới
+                        // ném ra Exception và dừng vòng lặp ngay lập tức.
+                        try
+                        {
+                            client.Close();
+                            client.Dispose();
+                        }
+                        catch { }
+
+                        Console.WriteLine($"[Quota] Cut connection mid-stream on port {config.Port}. Usage: {newTotal}/{limitInBytes}");
+                    }
+                }))
+                {
+                    // Từ đoạn này trở xuống, tất cả hàm dùng 'clientStream' (kiểu Stream)
+
+                    var buffer = new byte[4096];
+                    int bytesRead = await clientStream.ReadAsync(buffer, 0, buffer.Length, cancellationToken);
+                    if (bytesRead == 0)
+                    {
+                        status = "Blocked (Empty Request)";
+                        await _logger.SaveAsync(config.Port, clientIP, clientPort, "", "", "", status, cancellationToken);
+                        return;
+                    }
+
+                    string request = Encoding.ASCII.GetString(buffer, 0, bytesRead);
+                    if (string.IsNullOrEmpty(request))
+                    {
+                        status = "Blocked (Empty Request)";
+                        await _logger.SaveAsync(config.Port, clientIP, clientPort, "", "", "", status, cancellationToken);
+                        return;
+                    }
+
+                    string domain = ExtractDomain(request);
+                    string method = ExtractMethod(request);
+                    Console.WriteLine($"Received request: Method={method}, Domain={domain}");
+
+                    if (config.AllowedMethods.Any() && method != "CONNECT" && !config.AllowedMethods.Contains(method))
+                    {
+                        await SendResponseAsync(clientStream, "HTTP/1.1 403 Forbidden\r\n\r\nMethod not allowed.", cancellationToken);
+                        status = "Blocked (Method)";
+                        await _logger.SaveAsync(config.Port, clientIP, clientPort, domain, method, request, status, cancellationToken);
+                        return;
+                    }
+
+                    if (config.UseWhitelistMode)
+                    {
+                        if (config.AllowedDomains.Any() && !config.IsDomainAllowed(domain))
+                        {
+                            await SendResponseAsync(clientStream, "HTTP/1.1 403 Forbidden\r\n\r\nDomain not in whitelist.", cancellationToken);
+                            status = "Blocked (Whitelist)";
+                            await _logger.SaveAsync(config.Port, clientIP, clientPort, domain, method, request, status, cancellationToken);
+                            return;
+                        }
+                    }
+                    else
+                    {
+                        if (config.IsDomainBlocked(domain))
+                        {
+                            await SendResponseAsync(clientStream, "HTTP/1.1 403 Forbidden\r\n\r\nDomain blocked.", cancellationToken);
+                            status = "Blocked (Blacklist)";
+                            await _logger.SaveAsync(config.Port, clientIP, clientPort, domain, method, request, status, cancellationToken);
+                            return;
+                        }
+                    }
+
+                    var now = DateTime.Now.TimeOfDay;
+                    if (config.AllowedTime.Start != TimeSpan.Zero && config.AllowedTime.End != TimeSpan.Zero)
+                    {
+                        if (now < config.AllowedTime.Start || now > config.AllowedTime.End)
+                        {
+                            await SendResponseAsync(clientStream, "HTTP/1.1 403 Forbidden\r\n\r\nAccess outside allowed time.", cancellationToken);
+                            status = "Blocked (Time)";
+                            await _logger.SaveAsync(config.Port, clientIP, clientPort, domain, method, request, status, cancellationToken);
+                            return;
+                        }
+                    }
+
+                    if (config.IsForwardEnabled && config.ParseForwardProxy() is var (forwardHost, forwardPort, username, password))
+                    {
+                        status = $"Forwarded to {forwardHost}:{forwardPort}";
+                        if (method == "CONNECT")
+                        {
+                            await HandleConnectForwardAsync(client, clientStream, forwardHost, forwardPort, username, password, domain, cancellationToken);
+                        }
+                        else
+                        {
+                            await ForwardHttpRequestForwardAsync(clientStream, request, forwardHost, forwardPort, username, password, cancellationToken);
+                        }
+                    }
+                    else
+                    {
+                        if (method == "CONNECT")
+                        {
+                            await HandleConnectRequestAsync(client, clientStream, domain, cancellationToken);
+                        }
+                        else
+                        {
+                            await ForwardHttpRequestAsync(clientStream, request, domain, cancellationToken);
+                        }
+                    }
+
+                    if (!string.IsNullOrEmpty(domain)) await _logger.SaveAsync(config.Port, clientIP, clientPort, domain, method, request, status, cancellationToken);
+                }
+            }
+            catch (Exception ex)
+            {
+                // Console.WriteLine($"Error handling client: {ex.Message}");
+            }
+        }
+
+        // Đã đổi NetworkStream -> Stream để tương thích với MeteredStream
+        private async Task HandleConnectForwardAsync(TcpClient client, Stream clientStream, string forwardHost, int forwardPort, string username, string password, string targetDomain, CancellationToken cancellationToken)
+        {
+            try
+            {
+                string response = "HTTP/1.1 200 Connection Established\r\n\r\n";
+                byte[] responseBytes = Encoding.ASCII.GetBytes(response);
+                await clientStream.WriteAsync(responseBytes, 0, responseBytes.Length, cancellationToken);
+                await clientStream.FlushAsync(cancellationToken);
+                Console.WriteLine($"Sent Connection Established to client for forwarding to {forwardHost}:{forwardPort} (target: {targetDomain})");
+
+                using (var forwardClient = new TcpClient())
+                {
+                    await forwardClient.ConnectAsync(forwardHost, forwardPort, cancellationToken);
+                    Console.WriteLine($"Connected to forward proxy {forwardHost}:{forwardPort}");
+
+                    using (var forwardStream = forwardClient.GetStream())
+                    {
+                        string connectRequest = $"CONNECT {targetDomain}:443 HTTP/1.1\r\n" +
+                                                $"Host: {targetDomain}:443\r\n";
+                        if (!string.IsNullOrEmpty(username) && !string.IsNullOrEmpty(password))
+                        {
+                            string auth = Convert.ToBase64String(Encoding.ASCII.GetBytes($"{username}:{password}"));
+                            connectRequest += $"Proxy-Authorization: Basic {auth}\r\n";
+                        }
+                        connectRequest += "\r\n";
+
+                        byte[] connectBytes = Encoding.ASCII.GetBytes(connectRequest);
+                        await forwardStream.WriteAsync(connectBytes, 0, connectBytes.Length, cancellationToken);
+                        await forwardStream.FlushAsync(cancellationToken);
+                        Console.WriteLine($"Sent CONNECT {targetDomain}:443 to forward proxy {forwardHost}:{forwardPort}");
+
+                        byte[] buffer = new byte[4096];
+                        int bytesRead = await forwardStream.ReadAsync(buffer, 0, buffer.Length, cancellationToken);
+                        string proxyResponse = Encoding.ASCII.GetString(buffer, 0, bytesRead);
+                        if (!proxyResponse.Contains("200"))
+                        {
+                            Console.WriteLine($"Forward proxy {forwardHost}:{forwardPort} rejected CONNECT request: {proxyResponse}");
+                            await SendResponseAsync(clientStream, "HTTP/1.1 502 Bad Gateway\r\n\r\nForward proxy rejected CONNECT request.", cancellationToken);
+                            return;
+                        }
+                        Console.WriteLine($"Received 200 Connection Established from forward proxy {forwardHost}:{forwardPort}");
+
+                        var clientToForward = Task.Run(() => TransferDataAsync(clientStream, forwardStream, cancellationToken));
+                        var forwardToClient = Task.Run(() => TransferDataAsync(forwardStream, clientStream, cancellationToken));
+                        await Task.WhenAll(clientToForward, forwardToClient);
+                    }
+                }
+            }
+            catch (Exception ex)
+            {
+                Console.WriteLine($"HTTPS forward error to {forwardHost}:{forwardPort} for {targetDomain}: {ex.Message}");
+                await SendResponseAsync(clientStream, $"HTTP/1.1 502 Bad Gateway\r\n\r\nForward proxy error: {ex.Message}", cancellationToken);
+            }
+        }
+
+        // Đã đổi NetworkStream -> Stream
+        private async Task ForwardHttpRequestForwardAsync(Stream clientStream, string request, string forwardHost, int forwardPort, string username, string password, CancellationToken cancellationToken)
+        {
+            try
+            {
+                using (var forwardClient = new TcpClient())
+                {
+                    await forwardClient.ConnectAsync(forwardHost, forwardPort, cancellationToken);
+                    Console.WriteLine($"Connected to forward proxy {forwardHost}:{forwardPort}");
+
+                    using (var forwardStream = forwardClient.GetStream())
+                    {
+                        string modifiedRequest = request;
+                        if (!string.IsNullOrEmpty(username) && !string.IsNullOrEmpty(password))
+                        {
+                            string auth = Convert.ToBase64String(Encoding.ASCII.GetBytes($"{username}:{password}"));
+                            modifiedRequest = request.Insert(request.IndexOf("\r\n") + 2, $"Proxy-Authorization: Basic {auth}\r\n");
+                        }
+
+                        byte[] requestBytes = Encoding.ASCII.GetBytes(modifiedRequest);
+                        await forwardStream.WriteAsync(requestBytes, 0, requestBytes.Length, cancellationToken);
+                        await forwardStream.FlushAsync(cancellationToken);
+                        Console.WriteLine($"Sent HTTP request to forward proxy {forwardHost}:{forwardPort}");
+
+                        byte[] buffer = new byte[4096];
+                        int bytesRead;
+                        while ((bytesRead = await forwardStream.ReadAsync(buffer, 0, buffer.Length, cancellationToken)) > 0)
+                        {
+                            await clientStream.WriteAsync(buffer, 0, bytesRead, cancellationToken);
+                            await clientStream.FlushAsync(cancellationToken);
+                            Console.WriteLine($"Forwarded {bytesRead} bytes to client from {forwardHost}:{forwardPort}");
+                        }
+                    }
+                }
+            }
+            catch (Exception ex)
+            {
+                Console.WriteLine($"HTTP forward error to {forwardHost}:{forwardPort}: {ex.Message}");
+                await SendResponseAsync(clientStream, $"HTTP/1.1 502 Bad Gateway\r\n\r\nForward proxy error: {ex.Message}", cancellationToken);
+            }
+        }
+
+        private string ExtractDomain(string request)
+        {
+            try
+            {
+                string[] lines = request.Split(new[] { "\r\n", "\n" }, StringSplitOptions.None);
+                string firstLine = lines[0];
+
+                if (firstLine.StartsWith("CONNECT"))
+                {
+                    string[] parts = firstLine.Split(' ')[1].Split(':');
+                    return parts[0].Trim();
+                }
+
+                foreach (string line in lines)
+                {
+                    if (line.StartsWith("Host:", StringComparison.OrdinalIgnoreCase))
+                    {
+                        return line.Substring(5).Trim();
+                    }
+                }
+            }
+            catch (Exception ex)
+            {
+                Console.WriteLine($"Error extracting domain: {ex.Message}");
+            }
+            return string.Empty;
+        }
+
+        private string ExtractMethod(string request)
+        {
+            try
+            {
+                string[] lines = request.Split(new[] { "\r\n", "\n" }, StringSplitOptions.None);
+                string firstLine = lines[0];
+                return firstLine.Split(' ')[0].Trim().ToUpper();
+            }
+            catch (Exception ex)
+            {
+                Console.WriteLine($"Error extracting method: {ex.Message}");
+            }
+            return string.Empty;
+        }
+
+        // Đã đổi NetworkStream -> Stream
+        private async Task HandleConnectRequestAsync(TcpClient client, Stream clientStream, string domain, CancellationToken cancellationToken)
+        {
+            try
+            {
+                string response = "HTTP/1.1 200 Connection Established\r\n\r\n";
+                byte[] responseBytes = Encoding.ASCII.GetBytes(response);
+                await clientStream.WriteAsync(responseBytes, 0, responseBytes.Length, cancellationToken);
+                await clientStream.FlushAsync(cancellationToken);
+                Console.WriteLine($"Sent Connection Established to client for {domain}");
+
+                using (var targetClient = new TcpClient())
+                {
+                    await targetClient.ConnectAsync(domain, 443, cancellationToken);
+                    Console.WriteLine($"Connected to target {domain}:443");
+
+                    using (var targetStream = targetClient.GetStream())
+                    {
+                        var clientToServer = Task.Run(() => TransferDataAsync(clientStream, targetStream, cancellationToken));
+                        var serverToClient = Task.Run(() => TransferDataAsync(targetStream, clientStream, cancellationToken));
+
+                        await Task.WhenAll(clientToServer, serverToClient);
+                    }
+                }
+            }
+            catch (Exception ex)
+            {
+                Console.WriteLine($"HTTPS forward error for {domain}: {ex.Message}");
+            }
+        }
+
+        // Đã đổi NetworkStream -> Stream
+        private async Task TransferDataAsync(Stream source, Stream destination, CancellationToken cancellationToken)
+        {
+            try
+            {
+                byte[] buffer = new byte[4096];
+                int bytesRead;
+                while ((bytesRead = await source.ReadAsync(buffer, 0, buffer.Length, cancellationToken)) > 0)
+                {
+                    await destination.WriteAsync(buffer, 0, bytesRead, cancellationToken);
+                    await destination.FlushAsync(cancellationToken);
+                }
+            }
+            catch
+            {
+            }
+        }
+
+        // Đã đổi NetworkStream -> Stream
+        private async Task ForwardHttpRequestAsync(Stream clientStream, string request, string domain, CancellationToken cancellationToken)
+        {
+            try
+            {
+                var targetHost = domain;
+                var targetPort = 80;
+
+                var requestLines = request.Split(new[] { "\r\n" }, StringSplitOptions.RemoveEmptyEntries);
+                if (requestLines.Length == 0) return;
+
+                var firstLineParts = requestLines[0].Split(' ');
+                if (firstLineParts.Length < 3) return;
+
+                var newRequest = new StringBuilder();
+                newRequest.AppendLine($"{firstLineParts[0]} http://{targetHost}{firstLineParts[1]} {firstLineParts[2]}");
+
+                bool hasHostHeader = false;
+                for (int i = 1; i < requestLines.Length; i++)
+                {
+                    if (requestLines[i].StartsWith("Host:", StringComparison.OrdinalIgnoreCase))
+                    {
+                        newRequest.AppendLine($"Host: {targetHost}");
+                        hasHostHeader = true;
+                    }
+                    else if (!requestLines[i].StartsWith("Proxy-", StringComparison.OrdinalIgnoreCase))
+                    {
+                        newRequest.AppendLine(requestLines[i]);
+                    }
+                }
+
+                if (!hasHostHeader)
+                {
+                    newRequest.AppendLine($"Host: {targetHost}");
+                }
+
+                newRequest.AppendLine();
+
+                using (var targetClient = new TcpClient())
+                {
+                    var addresses = await Dns.GetHostAddressesAsync(targetHost);
+                    if (addresses.Length == 0)
+                    {
+                        await SendResponseAsync(clientStream, "HTTP/1.1 502 Bad Gateway\r\n\r\nFailed to resolve target host.", cancellationToken);
+                        return;
+                    }
+
+                    await targetClient.ConnectAsync(addresses[0], targetPort, cancellationToken);
+                    Console.WriteLine($"Connected to target {targetHost}:{targetPort}");
+
+                    using (var targetStream = targetClient.GetStream())
+                    {
+                        byte[] requestBytes = Encoding.ASCII.GetBytes(newRequest.ToString());
+                        await targetStream.WriteAsync(requestBytes, 0, requestBytes.Length, cancellationToken);
+                        await targetStream.FlushAsync(cancellationToken);
+                        Console.WriteLine($"Sent HTTP request to {targetHost}");
+
+                        byte[] buffer = new byte[4096];
+                        int bytesRead;
+                        while ((bytesRead = await targetStream.ReadAsync(buffer, 0, buffer.Length, cancellationToken)) > 0)
+                        {
+                            await clientStream.WriteAsync(buffer, 0, bytesRead, cancellationToken);
+                            await clientStream.FlushAsync(cancellationToken);
+                            Console.WriteLine($"Forwarded {bytesRead} bytes to client from {targetHost}");
+                        }
+                    }
+                }
+            }
+            catch (Exception ex)
+            {
+                Console.WriteLine($"HTTP forward error for {domain}: {ex}");
+                try
+                {
+                    await SendResponseAsync(clientStream, $"HTTP/1.1 502 Bad Gateway\r\n\r\nProxy error: {ex.Message}", cancellationToken);
+                }
+                catch { }
+            }
+        }
+
+        // Đã đổi NetworkStream -> Stream
+        private async Task SendResponseAsync(Stream stream, string response, CancellationToken cancellationToken)
+        {
+            byte[] responseBytes = Encoding.ASCII.GetBytes(response);
+            await stream.WriteAsync(responseBytes, 0, responseBytes.Length, cancellationToken);
+            await stream.FlushAsync(cancellationToken);
+        }
+
         public void Dispose()
         {
             Dispose(true);
@@ -526,6 +964,49 @@ namespace ProxyServer.Services
         ~ProxyManager()
         {
             Dispose(false);
+        }
+    }
+
+    // Class hỗ trợ đếm dung lượng, kế thừa từ Stream
+    public class MeteredStream : Stream
+    {
+        private readonly Stream _baseStream;
+        private readonly Action<int> _onBytesTransferred;
+
+        public MeteredStream(Stream baseStream, Action<int> onBytesTransferred)
+        {
+            _baseStream = baseStream;
+            _onBytesTransferred = onBytesTransferred;
+        }
+
+        public override async Task<int> ReadAsync(byte[] buffer, int offset, int count, CancellationToken cancellationToken)
+        {
+            int read = await _baseStream.ReadAsync(buffer, offset, count, cancellationToken);
+            if (read > 0) _onBytesTransferred(read); // Cộng dung lượng chiều Upload
+            return read;
+        }
+
+        public override async Task WriteAsync(byte[] buffer, int offset, int count, CancellationToken cancellationToken)
+        {
+            await _baseStream.WriteAsync(buffer, offset, count, cancellationToken);
+            _onBytesTransferred(count); // Cộng dung lượng chiều Download
+        }
+
+        public override bool CanRead => _baseStream.CanRead;
+        public override bool CanSeek => _baseStream.CanSeek;
+        public override bool CanWrite => _baseStream.CanWrite;
+        public override long Length => _baseStream.Length;
+        public override long Position { get => _baseStream.Position; set => _baseStream.Position = value; }
+        public override void Flush() => _baseStream.Flush();
+        public override int Read(byte[] buffer, int offset, int count) => _baseStream.Read(buffer, offset, count);
+        public override long Seek(long offset, SeekOrigin origin) => _baseStream.Seek(offset, origin);
+        public override void SetLength(long value) => _baseStream.SetLength(value);
+        public override void Write(byte[] buffer, int offset, int count) => _baseStream.Write(buffer, offset, count);
+
+        protected override void Dispose(bool disposing)
+        {
+            if (disposing) _baseStream.Dispose();
+            base.Dispose(disposing);
         }
     }
 }
