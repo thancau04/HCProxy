@@ -256,5 +256,239 @@ namespace ProxyServer.Services
             byte[] responseBytes = Encoding.ASCII.GetBytes(response);
             await clientStream.WriteAsync(responseBytes, 0, responseBytes.Length, cancellationToken);
         }
+
+        private async Task<long> HandleConnectRequestAsync(TcpClient client, NetworkStream clientStream, string domain, ProxyConfig config, CancellationToken cancellationToken)
+        {
+            long totalBytes = 0;
+            try
+            {
+                string response = "HTTP/1.1 200 Connection Established\r\n\r\n";
+                byte[] responseBytes = Encoding.ASCII.GetBytes(response);
+                await clientStream.WriteAsync(responseBytes, 0, responseBytes.Length, cancellationToken);
+                await clientStream.FlushAsync(cancellationToken);
+
+                using (TcpClient targetServer = new TcpClient())
+                {
+                    await targetServer.ConnectAsync(domain, 443, cancellationToken);
+                    using (NetworkStream targetStream = targetServer.GetStream())
+                    {
+                        Task<long> clientToServer = TransferDataAsync(clientStream, targetStream, config.BandwidthLimit, cancellationToken);
+                        Task<long> serverToClient = TransferDataAsync(targetStream, clientStream, config.BandwidthLimit, cancellationToken);
+
+                        long[] results = await Task.WhenAll(clientToServer, serverToClient);
+                        totalBytes = results.Sum();
+                    }
+                }
+            }
+            catch (Exception ex)
+            {
+                _logger.LogError($"HTTPS direct error: {ex.Message}");
+            }
+            return totalBytes;
+        }
+
+        private async Task<long> HandleConnectForwardAsync(TcpClient client, NetworkStream clientStream, string forwardHost, int forwardPort, string username, string password, ProxyConfig config, CancellationToken cancellationToken)
+        {
+            long totalBytes = 0;
+            try
+            {
+                string response = "HTTP/1.1 200 Connection Established\r\n\r\n";
+                byte[] responseBytes = Encoding.ASCII.GetBytes(response);
+                await clientStream.WriteAsync(responseBytes, 0, responseBytes.Length, cancellationToken);
+                await clientStream.FlushAsync(cancellationToken);
+
+                using (TcpClient forwardServer = new TcpClient())
+                {
+                    await forwardServer.ConnectAsync(forwardHost, forwardPort, cancellationToken);
+                    using (NetworkStream forwardStream = forwardServer.GetStream())
+                    {
+                        Task<long> clientToForward = TransferDataAsync(clientStream, forwardStream, config.BandwidthLimit, cancellationToken);
+                        Task<long> forwardToClient = TransferDataAsync(forwardStream, clientStream, config.BandwidthLimit, cancellationToken);
+
+                        long[] results = await Task.WhenAll(clientToForward, forwardToClient);
+                        totalBytes = results.Sum();
+                    }
+                }
+            }
+            catch (Exception ex)
+            {
+                _logger.LogError($"HTTPS forward error to {forwardHost}:{forwardPort}: {ex.Message}");
+            }
+            return totalBytes;
+        }
+
+        private async Task<long> ForwardHttpRequestAsync(NetworkStream clientStream, string request, string targetHost, ProxyConfig config, CancellationToken cancellationToken)
+        {
+            long totalBytes = 0;
+            try
+            {
+                using (TcpClient targetServer = new TcpClient())
+                {
+                    await targetServer.ConnectAsync(targetHost, 80, cancellationToken);
+                    using (NetworkStream targetStream = targetServer.GetStream())
+                    {
+                        byte[] requestBytes = Encoding.ASCII.GetBytes(request);
+                        await targetStream.WriteAsync(requestBytes, 0, requestBytes.Length, cancellationToken);
+
+                        byte[] buffer = new byte[4096];
+                        int bytesThisSecond = 0;
+                        Stopwatch bandwidthTimer = Stopwatch.StartNew();
+
+                        while (true)
+                        {
+                            int bytesRead = await targetStream.ReadAsync(buffer, 0, buffer.Length, cancellationToken);
+                            if (bytesRead == 0) break;
+
+                            await clientStream.WriteAsync(buffer, 0, bytesRead, cancellationToken);
+                            totalBytes += bytesRead;
+                            bytesThisSecond += bytesRead;
+
+                            if (bytesThisSecond >= config.BandwidthLimit)
+                            {
+                                long elapsedMs = bandwidthTimer.ElapsedMilliseconds;
+                                if (elapsedMs < 1000)
+                                {
+                                    await Task.Delay((int)(1000 - elapsedMs), cancellationToken);
+                                }
+                                bandwidthTimer.Restart();
+                                bytesThisSecond = 0;
+                            }
+                        }
+                    }
+                }
+            }
+            catch (Exception ex)
+            {
+                _logger.LogError($"HTTP direct error to {targetHost}: {ex.Message}");
+            }
+            return totalBytes;
+        }
+
+        private async Task<long> ForwardHttpRequestAsync(NetworkStream clientStream, string request, string forwardHost, int forwardPort, string username, string password, ProxyConfig config, CancellationToken cancellationToken)
+        {
+            long totalBytes = 0;
+            try
+            {
+                using (TcpClient forwardServer = new TcpClient())
+                {
+                    await forwardServer.ConnectAsync(forwardHost, forwardPort, cancellationToken);
+                    using (NetworkStream forwardStream = forwardServer.GetStream())
+                    {
+                        string modifiedRequest = request;
+                        if (!string.IsNullOrEmpty(username) && !string.IsNullOrEmpty(password))
+                        {
+                            string auth = Convert.ToBase64String(Encoding.ASCII.GetBytes($"{username}:{password}"));
+                            modifiedRequest = request.Insert(request.IndexOf("\r\n") + 2, $"Proxy-Authorization: Basic {auth}\r\n");
+                        }
+
+                        byte[] requestBytes = Encoding.ASCII.GetBytes(modifiedRequest);
+                        await forwardStream.WriteAsync(requestBytes, 0, requestBytes.Length, cancellationToken);
+
+                        byte[] buffer = new byte[4096];
+                        int bytesThisSecond = 0;
+                        Stopwatch bandwidthTimer = Stopwatch.StartNew();
+
+                        while (true)
+                        {
+                            int bytesRead = await forwardStream.ReadAsync(buffer, 0, buffer.Length, cancellationToken);
+                            if (bytesRead == 0) break;
+
+                            await clientStream.WriteAsync(buffer, 0, bytesRead, cancellationToken);
+                            totalBytes += bytesRead;
+                            bytesThisSecond += bytesRead;
+
+                            if (bytesThisSecond >= config.BandwidthLimit)
+                            {
+                                long elapsedMs = bandwidthTimer.ElapsedMilliseconds;
+                                if (elapsedMs < 1000)
+                                {
+                                    await Task.Delay((int)(1000 - elapsedMs), cancellationToken);
+                                }
+                                bandwidthTimer.Restart();
+                                bytesThisSecond = 0;
+                            }
+                        }
+                    }
+                }
+            }
+            catch (Exception ex)
+            {
+                _logger.LogError($"HTTP forward error to {forwardHost}:{forwardPort}: {ex.Message}");
+            }
+            return totalBytes;
+        }
+
+        private async Task<long> TransferDataAsync(NetworkStream source, NetworkStream destination, int bandwidthLimit, CancellationToken cancellationToken)
+        {
+            long totalBytes = 0;
+            try
+            {
+                byte[] buffer = new byte[4096];
+                int bytesThisSecond = 0;
+                Stopwatch bandwidthTimer = Stopwatch.StartNew();
+
+                while (true)
+                {
+                    int bytesRead = await source.ReadAsync(buffer, 0, buffer.Length, cancellationToken);
+                    if (bytesRead == 0) break;
+
+                    await destination.WriteAsync(buffer, 0, bytesRead, cancellationToken);
+                    await destination.FlushAsync(cancellationToken);
+                    totalBytes += bytesRead;
+                    bytesThisSecond += bytesRead;
+
+                    if (bytesThisSecond >= bandwidthLimit)
+                    {
+                        long elapsedMs = bandwidthTimer.ElapsedMilliseconds;
+                        if (elapsedMs < 1000)
+                        {
+                            await Task.Delay((int)(1000 - elapsedMs), cancellationToken);
+                        }
+                        bandwidthTimer.Restart();
+                        bytesThisSecond = 0;
+                    }
+                }
+            }
+            catch
+            {
+            }
+            return totalBytes;
+        }
+
+        private async Task LogAccessAsync(string clientIP, int clientPort, string domain, string method, string request, long bytes, long ms, string status, int port, CancellationToken cancellationToken)
+        {
+            try
+            {
+                using var scope = _scopeFactory.CreateScope();
+                var dbContext = scope.ServiceProvider.GetRequiredService<ProxyDbContext>();
+
+                var proxy = await dbContext.Proxies.FirstOrDefaultAsync(p => p.Port == port, cancellationToken);
+                if (proxy == null)
+                    return;
+
+                var log = new Log
+                {
+                    ProxyId = proxy.Id,
+                    Timestamp = DateTime.Now.ToString("o"),
+                    ClientIP = clientIP,
+                    ClientPort = clientPort,
+                    Domain = domain,
+                    Method = method,
+                    Request = request,
+                    Bytes = bytes,
+                    ResponseTime = ms,
+                    Status = status
+                };
+
+                dbContext.Logs.Add(log);
+                await dbContext.SaveChangesAsync(cancellationToken);
+
+                _logger.LogInformation($"Log: {clientIP}:{clientPort} -> {domain} ({status})");
+            }
+            catch (Exception ex)
+            {
+                _logger.LogError($"Log error on port {port}: {ex.Message}");
+            }
+        }
     }
 }
