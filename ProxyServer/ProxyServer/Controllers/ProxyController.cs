@@ -92,6 +92,163 @@ namespace ProxyServer.Controllers
             }
         }
 
+        [HttpGet("proxy/manage")]
+        public async Task<ActionResult> ManageProxy(
+            [FromQuery] string token,
+            [FromQuery] string action,
+            [FromQuery] int? port)
+        {
+            if (string.IsNullOrEmpty(token))
+                return Unauthorized(new { error = "Token required." });
+
+            var user = await _dbContext.Users.FirstOrDefaultAsync(u => u.Token == token);
+            if (user == null)
+                return Unauthorized(new { error = "Invalid token." });
+
+            if (string.IsNullOrEmpty(action))
+                return BadRequest(new { error = "Action is required." });
+
+            string ip = _manager.GetLocalIp();
+
+            switch (action.ToLower())
+            {
+
+                case "start":
+                    if (!port.HasValue)
+                        return BadRequest(new { error = "Port is required." });
+
+                    var startProxy = await _dbContext.Proxies.FirstOrDefaultAsync(p => p.Port == port.Value);
+                    if (startProxy == null)
+                        return NotFound(new { error = "Proxy not found." });
+
+                    if (startProxy.UserId != user.Id)
+                        return Unauthorized(new { error = $"You are not the owner of port {port.Value}." });
+
+                    try
+                    {
+                        bool started = await _manager.StartProxyAsync(port.Value, user.Id);
+                        if (!started)
+                            return BadRequest(new { error = "Proxy is already running." });
+
+                        string ipPort = $"{ip}:{port.Value}";
+                        return Ok(new { message = "Proxy started successfully.", ipPort });
+                    }
+                    catch (Exception ex)
+                    {
+                        return StatusCode(500, new { error = $"Failed to start proxy: {ex.Message}" });
+                    }
+
+                case "stop":
+                    if (!port.HasValue)
+                        return BadRequest(new { error = "Port is required." });
+
+                    var stopProxy = await _dbContext.Proxies.FirstOrDefaultAsync(p => p.Port == port.Value);
+                    if (stopProxy == null)
+                        return NotFound(new { error = "Proxy not found." });
+
+                    if (stopProxy.UserId != user.Id)
+                        return Unauthorized(new { error = $"You are not the owner of port {port.Value}." });
+
+                    try
+                    {
+                        if (!stopProxy.IsRunning)
+                            return BadRequest(new { error = "Proxy is not running." });
+
+                        bool stopped = await _manager.StopProxyAsync(port.Value, user.Id);
+                        if (!stopped)
+                            return BadRequest(new { error = "Failed to stop proxy. It may not exist in ProxyManager." });
+
+                        stopProxy.IsRunning = false;
+                        await _dbContext.SaveChangesAsync();
+
+                        ip = _manager.GetLocalIp();
+                        string ipPort = $"{ip}:{port.Value}";
+                        return Ok(new { message = "Proxy stopped successfully.", ipPort });
+                    }
+                    catch (Exception ex)
+                    {
+                        return StatusCode(500, new { error = $"Failed to stop proxy: {ex.Message}" });
+                    }
+
+                case "info":
+                    if (!port.HasValue)
+                    {
+                        var proxies = await _dbContext.Proxies
+                            .Where(p => p.UserId == user.Id)
+                            .Select(p => new
+                            {
+                                p.Port,
+                                IpPort = $"{ip}:{p.Port}",
+                                p.IsRunning
+                            })
+                            .ToListAsync();
+                        return Ok(proxies);
+                    }
+
+                    var infoProxy = await _dbContext.Proxies.FirstOrDefaultAsync(p => p.Port == port.Value);
+                    if (infoProxy == null)
+                        return NotFound(new { error = "Proxy not found." });
+
+                    if (infoProxy.UserId != user.Id)
+                        return Unauthorized(new { error = $"You are not the owner of port {port.Value}." });
+
+                    return Ok(new
+                    {
+                        infoProxy.Port,
+                        IpPort = $"{ip}:{infoProxy.Port}",
+                        infoProxy.IsRunning,
+                        AllowedDomains = string.IsNullOrEmpty(infoProxy.AllowedDomains) ? new List<string>() : JsonSerializer.Deserialize<List<string>>(infoProxy.AllowedDomains),
+                        BlockedDomains = string.IsNullOrEmpty(infoProxy.BlockedDomains) ? new List<string>() : JsonSerializer.Deserialize<List<string>>(infoProxy.BlockedDomains),
+                        UseWhitelistMode = infoProxy.UseWhitelistMode,
+                        AllowedMethods = string.IsNullOrEmpty(infoProxy.AllowedMethods) ? new List<string>() : JsonSerializer.Deserialize<List<string>>(infoProxy.AllowedMethods),
+                        infoProxy.BandwidthLimit,
+                        infoProxy.StartTime,
+                        infoProxy.EndTime,
+                        infoProxy.ForwardProxy,
+                        IsForwardEnabled = infoProxy.IsForwardEnabled
+                    });
+
+                case "delete":
+                    if (!port.HasValue)
+                        return BadRequest(new { error = "Port is required." });
+
+                    var proxyToDelete = await _dbContext.Proxies.FirstOrDefaultAsync(p => p.Port == port.Value);
+                    if (proxyToDelete == null)
+                        return NotFound(new { error = "Proxy not found." });
+
+                    if (proxyToDelete.UserId != user.Id)
+                        return Unauthorized(new { error = $"You are not the owner of port {port.Value}." });
+
+                    try
+                    {
+                        if (proxyToDelete.IsRunning)
+                        {
+                            bool stopped = await _manager.StopProxyAsync(port.Value, user.Id);
+                            if (!stopped)
+                                return BadRequest(new { error = "Failed to stop proxy before deletion." });
+                        }
+
+                        // Call DeleteProxyAsync before removing from database
+                        await _manager.DeleteProxyAsync(port.Value, user.Id);
+
+                        // Remove from database after deleting from ProxyManager
+                        _dbContext.Proxies.Remove(proxyToDelete);
+                        await _dbContext.SaveChangesAsync();
+
+                        string deleteIp = _manager.GetLocalIp();
+                        string deleteIpPort = $"{deleteIp}:{port.Value}";
+                        return Ok(new { message = "Proxy deleted successfully.", ipPort = deleteIpPort });
+                    }
+                    catch (Exception ex)
+                    {
+                        return StatusCode(500, new { error = $"Failed to delete proxy: {ex.Message}" });
+                    }
+
+                default:
+                    return BadRequest(new { error = "Invalid action. Use start, stop, info, or delete." });
+            }
+        }
+
         [HttpGet("user/validate")]
         public async Task<ActionResult> ValidateUser([FromQuery] string token)
         {
