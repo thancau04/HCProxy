@@ -249,6 +249,193 @@ namespace ProxyServer.Controllers
             }
         }
 
+        [HttpPost("proxy/config")]
+        public async Task<ActionResult> ConfigureProxy([FromBody] ProxyConfigRequest request)
+        {
+            if (string.IsNullOrEmpty(request.Token))
+                return Unauthorized(new { error = "Token required." });
+
+            var user = await _dbContext.Users.FirstOrDefaultAsync(u => u.Token == request.Token);
+            if (user == null)
+                return Unauthorized(new { error = "Invalid token." });
+
+            var proxy = await _dbContext.Proxies.FirstOrDefaultAsync(p => p.Port == request.Port);
+            if (proxy == null)
+                return NotFound(new { error = "Proxy not found." });
+
+            if (!user.IsAdmin && proxy.UserId != user.Id)
+                return Unauthorized(new { error = $"You are not the owner of port {request.Port}." });
+
+            try
+            {
+                // Update bandwidth (only if valid)
+                if (request.Bandwidth.HasValue && request.Bandwidth.Value >= 0)
+                    proxy.BandwidthLimit = request.Bandwidth.Value;
+
+                // Update startTime (only if valid)
+                if (!string.IsNullOrEmpty(request.StartTime))
+                {
+                    if (!TimeSpan.TryParse(request.StartTime, out var start))
+                        return BadRequest(new { error = "Invalid startTime format (HH:mm)." });
+                    proxy.StartTime = request.StartTime;
+                }
+                else
+                {
+                    // Nếu client gửi lên rỗng hoặc null -> Xóa giờ
+                    proxy.StartTime = null;
+                }
+
+                // Update endTime (only if valid)
+                if (!string.IsNullOrEmpty(request.EndTime))
+                {
+                    if (!TimeSpan.TryParse(request.EndTime, out var end))
+                        return BadRequest(new { error = "Invalid endTime format (HH:mm)." });
+                    proxy.EndTime = request.EndTime;
+                }
+                else
+                {
+                    // Nếu client gửi lên rỗng hoặc null -> Xóa giờ
+                    proxy.EndTime = null;
+                }
+
+                // Update forwardProxy and IsForwardEnabled
+                if (!string.IsNullOrEmpty(request.ForwardProxy))
+                {
+                    proxy.ForwardProxy = request.ForwardProxy;
+                    proxy.IsForwardEnabled = true;
+                }
+                else
+                {
+                    proxy.ForwardProxy = null;
+                    proxy.IsForwardEnabled = false;
+                }
+
+                // Update AllowedDomains and UseWhitelistMode
+                if (request.AllowedDomains != null)
+                {
+                    var domains = request.AllowedDomains
+                        .Select(d => d.Trim().ToLower())
+                        .Where(d => !string.IsNullOrEmpty(d))
+                        .Distinct()
+                        .ToList();
+                    proxy.AllowedDomains = JsonSerializer.Serialize(domains);
+                    proxy.UseWhitelistMode = domains.Any();
+                }
+
+                // Update BlockedDomains
+                if (request.BlockedDomains != null)
+                {
+                    var domains = request.BlockedDomains
+                        .Select(d => d.Trim().ToLower())
+                        .Where(d => !string.IsNullOrEmpty(d))
+                        .Distinct()
+                        .ToList();
+                    proxy.BlockedDomains = JsonSerializer.Serialize(domains);
+                }
+
+                // Update AllowedMethods
+                if (request.AllowedMethods != null)
+                {
+                    var methods = request.AllowedMethods
+                        .Select(m => m.Trim().ToUpper())
+                        .Where(m => !string.IsNullOrEmpty(m))
+                        .Distinct()
+                        .ToList();
+                    proxy.AllowedMethods = JsonSerializer.Serialize(methods);
+                }
+
+                await _dbContext.SaveChangesAsync();
+
+                // Update configuration in ProxyManager
+                var config = _manager.GetConfig(request.Port);
+                if (config != null)
+                {
+                    config.UseWhitelistMode = proxy.UseWhitelistMode;
+                    config.BandwidthLimit = proxy.BandwidthLimit;
+                    config.AllowedTime = (
+                        string.IsNullOrEmpty(proxy.StartTime) ? TimeSpan.Zero : TimeSpan.Parse(proxy.StartTime ?? "00:00"),
+                        string.IsNullOrEmpty(proxy.EndTime) ? TimeSpan.Zero : TimeSpan.Parse(proxy.EndTime ?? "00:00")
+                    );
+                    config.ForwardProxy = proxy.ForwardProxy;
+                    config.IsForwardEnabled = proxy.IsForwardEnabled;
+                    config.AllowedDomains = string.IsNullOrEmpty(proxy.AllowedDomains) ? new List<string>() : JsonSerializer.Deserialize<List<string>>(proxy.AllowedDomains);
+                    config.BlockedDomains = string.IsNullOrEmpty(proxy.BlockedDomains) ? new List<string>() : JsonSerializer.Deserialize<List<string>>(proxy.BlockedDomains);
+                    config.AllowedMethods = string.IsNullOrEmpty(proxy.AllowedMethods) ? new List<string>() : JsonSerializer.Deserialize<List<string>>(proxy.AllowedMethods);
+                }
+
+                var owner = await _dbContext.Users.FirstOrDefaultAsync(u => u.Id == proxy.UserId);
+                return Ok(new { message = "Proxy configured successfully.", port = request.Port, owner = owner?.Username ?? "Unknown" });
+            }
+            catch (Exception ex)
+            {
+                return StatusCode(500, new { error = $"Failed to configure proxy: {ex.Message}" });
+            }
+        }
+
+        [HttpGet("server/info")]
+        public async Task<ActionResult> GetServerInfo([FromQuery] string token)
+        {
+            if (string.IsNullOrEmpty(token))
+                return Unauthorized(new { error = "Token required." });
+
+            var user = await _dbContext.Users.FirstOrDefaultAsync(u => u.Token == token);
+            if (user == null)
+                return Unauthorized(new { error = "Invalid token." });
+
+            try
+            {
+                var info = _manager.GetServerInfo();
+                var proxies = (await _manager.GetProxyInfo())
+                    .Select(p => new { p.Port, IpPort = $"{_manager.GetLocalIp()}:{p.Port}", p.IsRunning })
+                    .ToList();
+                info["Proxies"] = JsonSerializer.Serialize(proxies);
+                return Ok(info);
+            }
+            catch (Exception ex)
+            {
+                return StatusCode(500, new { error = $"Failed to get server info: {ex.Message}" });
+            }
+        }
+
+        [HttpGet("logs")]
+        public async Task<ActionResult<IEnumerable<Log>>> GetLogs(string token, int port)
+        {
+            try
+            {
+                var user = await _dbContext.Users.FirstOrDefaultAsync(u => u.Token == token);
+                if (user == null)
+                {
+                    return Unauthorized("Invalid token.");
+                }
+
+                var logs = await _logger.LoadAsync(port, CancellationToken.None);
+                return Ok(logs);
+            }
+            catch (Exception ex)
+            {
+                return StatusCode(500, $"Error retrieving logs: {ex.Message}");
+            }
+        }
+        [HttpDelete("logs")]
+        public async Task<ActionResult> ClearLogs(string token, int port)
+        {
+            try
+            {
+                var user = await _dbContext.Users.FirstOrDefaultAsync(u => u.Token == token);
+                if (user == null)
+                {
+                    return Unauthorized("Invalid token.");
+                }
+
+                await _logger.ClearAsync(port, CancellationToken.None);
+                return Ok("Logs cleared successfully.");
+            }
+            catch (Exception ex)
+            {
+                return StatusCode(500, $"Error clearing logs: {ex.Message}");
+            }
+        }
+
         [HttpGet("user/validate")]
         public async Task<ActionResult> ValidateUser([FromQuery] string token)
         {
