@@ -436,6 +436,51 @@ namespace ProxyServer.Controllers
             }
         }
 
+        [HttpGet("network/interfaces")]
+        public async Task<ActionResult> GetNetworkInterfaces([FromQuery] string token)
+        {
+            if (string.IsNullOrEmpty(token))
+                return Unauthorized(new { error = "Token required." });
+
+            var user = await _dbContext.Users.FirstOrDefaultAsync(u => u.Token == token);
+            if (user == null)
+                return Unauthorized(new { error = "Invalid token." });
+
+            try
+            {
+                var interfaces = await _manager.GetAvailableNetworkInterfacesAsync();
+                return Ok(interfaces.Select(i => new { IpAddress = i.IpAddress, InterfaceName = i.InterfaceName }));
+            }
+            catch (Exception ex)
+            {
+                return StatusCode(500, new { error = $"Failed to get network interfaces: {ex.Message}" });
+            }
+        }
+
+        [HttpPost("network/select")]
+        public async Task<ActionResult> SelectNetworkInterface([FromBody] SelectNetworkInterfaceRequest request)
+        {
+            if (string.IsNullOrEmpty(request.Token))
+                return Unauthorized(new { error = "Token required." });
+
+            var user = await _dbContext.Users.FirstOrDefaultAsync(u => u.Token == request.Token);
+            if (user == null)
+                return Unauthorized(new { error = "Invalid token." });
+
+            try
+            {
+                bool success = await _manager.SetSelectedNetworkInterfaceAsync(request.IpAddress, request.InterfaceName);
+                if (!success)
+                    return BadRequest(new { error = "Failed to select network interface." });
+
+                return Ok(new { message = $"Network interface set to IP {request.IpAddress} ({request.InterfaceName})." });
+            }
+            catch (Exception ex)
+            {
+                return StatusCode(500, new { error = $"Failed to select network interface: {ex.Message}" });
+            }
+        }
+
         [HttpGet("user/validate")]
         public async Task<ActionResult> ValidateUser([FromQuery] string token)
         {
