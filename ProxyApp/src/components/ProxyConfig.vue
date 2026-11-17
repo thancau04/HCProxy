@@ -194,7 +194,7 @@
       </div>
     </div>
 
-    <AIHAnsHelp :port="selectedPort" :dialog="aiDialog" @update:dialog="aiDialog = $event" @show-snackbar="emit('show-snackbar', $event)" />
+    <AISecurityHelp :port="selectedPort" :dialog="aiDialog" @update:dialog="aiDialog = $event" @show-snackbar="emit('show-snackbar', $event)" />
 
     <DialogRoot v-model:open="configDialog">
       <DialogPortal>
@@ -294,7 +294,7 @@
 <script setup>
 import { ref, onMounted, onUnmounted, nextTick } from 'vue';
 import { apiRequest, copyToClipboard as copyUtil } from '@/utils/api';
-import AIHAnsHelp from './AIHAnsHelp.vue';
+import AISecurityHelp from './AISecurityHelp.vue';
 
 import {
   TooltipProvider, TooltipRoot, TooltipTrigger, TooltipContent,

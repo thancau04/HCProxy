@@ -209,7 +209,7 @@
       </div>
     </div>
 
-    <AIHAnsHelp :port="selectedPort" :dialog="aiDialog" @update:dialog="aiDialog = $event" />
+    <AISecurityHelp :port="selectedPort" :dialog="aiDialog" @update:dialog="aiDialog = $event" />
 
     <DialogRoot v-model:open="configDialog">
       <DialogPortal>
@@ -354,7 +354,7 @@
 <script setup>
 import { ref, onMounted, computed, watch } from 'vue';
 import { apiRequest, copyToClipboard as copyUtil } from '@/utils/api';
-import AIHAnsHelp from '@/components/AIHAnsHelp.vue';
+import AISecurityHelp from '@/components/AISecurityHelp.vue';
 
 import {
   DialogRoot, DialogPortal, DialogOverlay, DialogContent, DialogTitle, DialogClose,
