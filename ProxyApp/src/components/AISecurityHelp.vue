@@ -292,7 +292,7 @@ const fetchAIInsights = async () => {
     Logs: ${JSON.stringify(logs, null, 2)}`;
 
     // 3. Call Gemini API (Using Vite Env)
-    const model = "gemini-2.5-flash-preview-09-2025"; 
+    const model = "gemini-3.5-flash-lite"; 
     const geminiUrl = `https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent?key=${import.meta.env.VITE_API_GEMINI}`;
 
     const aiResponse = await fetch(geminiUrl, {
