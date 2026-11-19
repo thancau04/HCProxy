@@ -96,15 +96,15 @@
             <div class="px-6 py-4 border-t border-gray-100 bg-white space-y-3">
               <div class="flex items-center gap-3">
                 <Facebook class="h-5 w-5 text-blue-600" />
-                <span class="font-medium">/toan704</span>
+                <span class="font-medium">/thancau.c12</span>
               </div>
               <div class="flex items-center gap-3">
                 <MessageCircle class="h-5 w-5 text-green-600" />
-                <span class="font-medium">0941 252 04</span>
+                <span class="font-medium">0365 434 168</span>
               </div>
               <div class="flex items-center gap-3">
                 <Mail class="h-5 w-5 text-red-500" />
-                <span class="font-medium">toan.hoangjoy@gmail.com</span>
+                <span class="font-medium">dangthancau@gmail.com</span>
               </div>
             </div>
           </AccordionContent>
@@ -404,7 +404,7 @@
               <p
                 class="text-lg text-gray-600 leading-relaxed max-w-3xl mx-auto"
               >
-                48Proxy Inc. stands at the forefront of network infrastructure
+                CProxy System stands at the forefront of network infrastructure
                 technology, providing elite-tier proxy solutions for data
                 aggregation, market research, and high-concurrency automated
                 workloads.
@@ -551,7 +551,7 @@
                   </div>
                   <div>
                     <h5 class="font-bold text-gray-900">Enterprise Email</h5>
-                    <p class="text-blue-600 font-medium">48proxy@gmail.com</p>
+                    <p class="text-blue-600 font-medium">support@cproxy.local</p>
                     <p class="text-xs text-gray-400 mt-1">
                       Typical response time: &lt; 2 hours
                     </p>
@@ -581,11 +581,11 @@
                     <h5 class="font-bold text-gray-900">Technical Support</h5>
                     <p class="text-gray-600">
                       Available via Telegram:
-                      <span class="text-indigo-600">@Support_48Proxy</span>
+                      <span class="text-indigo-600">@Support_CProxy</span>
                     </p>
                     <p class="text-gray-600">
                       Skype:
-                      <span class="text-indigo-600">live:.cid.48proxy_ops</span>
+                      <span class="text-indigo-600">live:.cid.cproxy_ops</span>
                     </p>
                   </div>
                 </div>
@@ -617,7 +617,7 @@
                   </div>
                   <div>
                     <h5 class="font-bold text-gray-900">Headquarters</h5>
-                    <p class="text-gray-600">48Proxy Inc. Technology Park</p>
+                    <p class="text-gray-600">CProxy Technology Center</p>
                     <p class="text-gray-600">DN</p>
                     <p class="text-gray-600 font-medium">VietNam 0500</p>
                   </div>
@@ -833,19 +833,19 @@ let chartUpdateInterval = null;
 const contacts = [
   {
     title: "Facebook",
-    info: "/toan704",
+    info: "/thancau.c12",
     icon: Facebook,
     color: "text-blue-600",
   },
   {
     title: "Zalo",
-    info: "0941 252 04",
+    info: "0365 434 168",
     icon: MessageCircle,
     color: "text-green-600",
   },
   {
     title: "Email",
-    info: "toan.hoangjoy@gmail.com",
+    info: "dangthancau@gmail.com",
     icon: Mail,
     color: "text-red-500",
   },
