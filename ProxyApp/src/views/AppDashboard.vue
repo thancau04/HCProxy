@@ -7,7 +7,7 @@
           
           <div class="flex items-center gap-2 cursor-pointer select-none" @click="$router.push('/dashboard')">
             <span class="text-lg font-bold tracking-tight text-gray-900">
-              48<span class="text-blue-600">Proxy</span>
+              C<span class="text-blue-600">Proxy</span>
             </span>
           </div>
   
