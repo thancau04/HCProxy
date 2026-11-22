@@ -1,0 +1,10 @@
+{
+  "appId": "com.tf.proxy",
+  "appName": "CProxy",
+  "webDir": "dist",
+  "server": {
+    "androidScheme": "http",
+    "cleartext": true,
+    "allowNavigation": ["*"]
+  }
+}
