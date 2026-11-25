@@ -1,0 +1,7 @@
+<?xml version='1.0' encoding='utf-8'?>
+<resources>
+    <string name="app_name">CProxy</string>
+    <string name="title_activity_main">CProxy</string>
+    <string name="package_name">com.tf.proxy</string>
+    <string name="custom_url_scheme">com.tf.proxy</string>
+</resources>
