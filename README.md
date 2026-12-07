@@ -1,21 +1,88 @@
 # 🛡️ HCProxy — Hệ Thống Quản Trị Cụm Máy Chủ Proxy Đa Giao Thức
 
-Hệ thống điều phối, quản trị và kiểm soát proxy đa giao thức (HTTP/HTTPS, SOCKS5) tích hợp ứng dụng di động Hybrid Mobile App (`ProxyApp`) điều khiển thời gian thực.
+![.NET 8](https://img.shields.io/badge/.NET-8.0-512BD4?style=flat-square&logo=dotnet)
+![Vue 3](https://img.shields.io/badge/Vue-3.x-4FC08D?style=flat-square&logo=vue.js)
+![Capacitor 6](https://img.shields.io/badge/Capacitor-6.x-119EFF?style=flat-square&logo=capacitor)
+![Database](https://img.shields.io/badge/DB-SQLite%20(MVP)%20%7C%20PostgreSQL%20(Schema)-336791?style=flat-square&logo=postgresql)
+![License](https://img.shields.io/badge/License-MIT-green?style=flat-square)
+
+**HCProxy** (*High-Control / High-Concurrency Proxy Management Ecosystem*) là hệ thống tự lưu trữ (self-hosted) giúp khởi tạo, điều phối, giám sát băng thông và kiểm soát truy cập đa giao thức (**HTTP/HTTPS CONNECT**, hỗ trợ proxy chaining) kết hợp ứng dụng di động Hybrid Mobile App (`ProxyApp`) điều khiển thời gian thực qua mạng LAN hoặc ngrok tunnel.
+
+---
+
+## 📱 Giao Diện & Ảnh Chụp Màn Hình (Screenshots)
+
+### 1. Thiết kế UI/UX mục tiêu (5 màn hình Figma — Anti-Slop Technical UI)
+
+<table>
+  <tr>
+    <td align="center"><img src="docs/ui/screenshots/1.png" width="180" alt="Dashboard & Kill-Switch"/><br/><sub><b>1. Dashboard & Kill-Switch</b><br/>Trạng thái node & log nhanh</sub></td>
+    <td align="center"><img src="docs/ui/screenshots/2.png" width="180" alt="Node Detail & Telemetry"/><br/><sub><b>2. Chi tiết Node & Telemetry</b><br/>Biểu đồ băng thông & RTT</sub></td>
+    <td align="center"><img src="docs/ui/screenshots/3.png" width="180" alt="Rules Engine"/><br/><sub><b>3. Rules Engine</b><br/>Whitelist / Blacklist & CIDR</sub></td>
+    <td align="center"><img src="docs/ui/screenshots/4.png" width="180" alt="Automation Scheduler"/><br/><sub><b>4. Automation Scheduler</b><br/>Lập lịch Cron 24h tự động</sub></td>
+    <td align="center"><img src="docs/ui/screenshots/5.png" width="180" alt="Access Logs & Security"/><br/><sub><b>5. Access Logs & Security</b><br/>Audit stream & DNS Leak</sub></td>
+  </tr>
+</table>
+
+### 2. Ảnh chụp ứng dụng thực tế trên Android (MVP Build)
+
+<table>
+  <tr>
+    <td align="center"><img src="docs/ui/screenshots/6.png" width="220" alt="Android MVP Dashboard"/><br/><sub><b>App Dashboard</b><br/>Tổng quan & điều hướng nhanh</sub></td>
+    <td align="center"><img src="docs/ui/screenshots/7.png" width="220" alt="Android MVP Server Info"/><br/><sub><b>Server Info & Port List</b><br/>Giám sát Host, IP & các cổng proxy</sub></td>
+    <td align="center"><img src="docs/ui/screenshots/8.png" width="220" alt="Android MVP Proxy Pool Manager"/><br/><sub><b>Proxy Pool Manager</b><br/>Quản lý instance & Live Terminal</sub></td>
+  </tr>
+</table>
+
+> **Ghi chú:** Bộ ảnh `1.png`–`5.png` là bản thiết kế mục tiêu v2 (Figma Anti-Slop UI), còn `6.png`–`8.png` là ảnh chụp ứng dụng MVP đang chạy thực tế trên thiết bị Android qua Capacitor 6.
+
+---
+
+## 🎬 Video Demo
+
+<!-- TODO: Dán link Video Demo (GitHub user-attachments .mp4 hoặc YouTube/Drive) vào dòng dưới -->
+> 🚧 **Đang cập nhật:** Video demo quy trình khởi chạy Backend `.NET 8`, điều khiển proxy trên Android App và kiểm thử `curl` lọc domain sẽ được bổ sung tại đây.
+
+---
+
+## 🏗️ Cấu Trúc Monorepo & Tech Stack
+
+| Thành phần | Công nghệ sử dụng | Vai trò trong hệ thống |
+| :--- | :--- | :--- |
+| `ProxyApp/` | Vue 3, Vite 5, Tailwind CSS, Pinia, Capacitor 6 | Ứng dụng Web SPA & Android Native (`com.tf.proxy`), lưu phiên an toàn bằng `@capacitor/preferences`, giám sát mạng qua `@capacitor/network`, tích hợp trợ lý `AISecurityHelp`. |
+| `ProxyServer/` | ASP.NET Core 8, Kestrel (`:5243`), EF Core, BCrypt | TCP Proxy Engine tự viết (`ProxyManager`, `ProxyService`), hỗ trợ `CONNECT` tunneling, `MeteredStream` giới hạn băng thông, hot-reload rule và RESTful API (`ProxyController`). |
+| `database/` | PostgreSQL SQL Migrations (`001`–`004`), `schema.sql`, `seeds/` | Lược đồ cơ sở dữ liệu chuẩn hóa cho giai đoạn mở rộng cụm đa node (`users`, `proxy_nodes`, `routing_rules`, `node_metrics`). |
+| `docs/` | Markdown Specs, Architecture, Mockups | Tài liệu phân tích yêu cầu (`CHUONG_3_PHAN_TICH_YEU_CAU.md`), hướng dẫn cài đặt & vận hành (`SETUP_AND_RUN_GUIDE.md`), bộ ảnh UI. |
+| `test/` | Batch `curl` test script | Công cụ kiểm thử lưu lượng HTTP/HTTPS qua proxy và kiểm tra quy tắc chặn/mở tên miền (`random_curl_proxy.bat`). |
+| `.agent/` & `.antigravity/` & `subagents/` | Agent Constitution, Skills & Subagent Routing | Bộ quy chuẩn vận hành AI Agent (`AGENT.md`), 6 skills nghiệp vụ và điều phối 3 subagents chuyên trách. |
+
+---
+
+## 🧭 Quyết Định Kiến Trúc & Lộ Trình Nâng Cấp (ADR)
+
+1. **Cơ sở dữ liệu Phase 1 (MVP) vs. Phase 2 (Scale):**
+   * **Hiện tại (Phase 1 — MVP):** `ProxyServer` sử dụng **SQLite + Entity Framework Core** (`proxy.db`) để tối ưu tốc độ phát triển, triển khai zero-config trên máy đơn/LAN/ngrok và dễ đóng gói kiểm thử.
+   * **Mở rộng (Phase 2 — Production Cluster):** Thư mục `database/` đã chuẩn bị sẵn 4 bản migration SQL (`UP`/`DOWN`), snapshot `schema.sql`, dữ liệu seed và hướng dẫn chuyển đổi chi tiết tại [skills/sqlite-to-postgres-migration.md](skills/sqlite-to-postgres-migration.md).
+2. **Giao diện MVP vs. Thiết kế mục tiêu v2:**
+   * Bản chạy thực tế (`ProxyApp`) tập trung hoàn chỉnh luồng nghiệp vụ cốt lõi (Auth, Dashboard, Pool Manager, Hot-reload Config, Admin RBAC, Capacitor Android). Bộ thiết kế Dark/OLED trong `1.png`–`5.png` và [proxyapp_figma_make_prompt.md](proxyapp_figma_make_prompt.md) đóng vai trò đặc tả chuẩn hóa cho giai đoạn nâng cấp giao diện tiếp theo.
 
 ---
 
 ## 📌 Tài Liệu Dự Án
 
-* **Tài liệu chuyển giao ngữ cảnh:** [PROJECT_CONTEXT.md](file:///c:/Users/Administrator/Desktop/HCProxy/PROJECT_CONTEXT.md) — Tóm tắt kiến trúc, hiện trạng và hướng dẫn chuyển sang cuộc trò chuyện mới.
-* **Quy chuẩn vận hành AI Agent:** [AGENT.md](file:///c:/Users/Administrator/Desktop/HCProxy/AGENT.md) — Hiến pháp kỹ thuật, phân quyền Subagents và nguyên tắc an toàn.
-* **Phân tích yêu cầu & PRD:** [docs/CHUONG_3_PHAN_TICH_YEU_CAU.md](file:///c:/Users/Administrator/Desktop/HCProxy/docs/CHUONG_3_PHAN_TICH_YEU_CAU.md) — Tài liệu đặc tả sản phẩm, kịch bản BDD Gherkin, State Machine.
-* **Figma Master Prompt:** [proxyapp_figma_make_prompt.md](file:///c:/Users/Administrator/Desktop/HCProxy/proxyapp_figma_make_prompt.md) — Thiết kế 5 màn hình mobile iPhone 16 Pro chuẩn Anti-Slop UI.
+* **Hướng dẫn cài đặt & vận hành:** [docs/SETUP_AND_RUN_GUIDE.md](docs/SETUP_AND_RUN_GUIDE.md) — Cài đặt Backend/Frontend, chạy đa tunnel ngrok và build APK Android.
+* **Tài liệu chuyển giao ngữ cảnh:** [PROJECT_CONTEXT.md](PROJECT_CONTEXT.md) — Tóm tắt kiến trúc Monorepo, tech stack và hiện trạng triển khai.
+* **Quy chuẩn vận hành AI Agent:** [AGENT.md](AGENT.md) — Nguyên tắc Git an toàn, bảo mật secrets và chuẩn Anti-Slop UI.
+* **Phân tích yêu cầu & PRD:** [docs/CHUONG_3_PHAN_TICH_YEU_CAU.md](docs/CHUONG_3_PHAN_TICH_YEU_CAU.md) — Product Discovery, PRD, FR/NFR, BDD Gherkin và State Machine.
+* **Figma Master Prompt:** [proxyapp_figma_make_prompt.md](proxyapp_figma_make_prompt.md) — Đặc tả 5 màn hình mobile iPhone 16 Pro.
+* **Điều phối Subagents:** [subagents/SUBAGENTS_INDEX.md](subagents/SUBAGENTS_INDEX.md) — Ma trận phân quyền và luồng bàn giao giữa Frontend, Backend và DevOps.
+* **Hướng dẫn nâng cấp DB:** [skills/sqlite-to-postgres-migration.md](skills/sqlite-to-postgres-migration.md) — Quy trình chuyển đổi từ SQLite MVP sang PostgreSQL.
 
 ---
 
-## 🏗️ Cấu Trúc Tổng Quan
+## 👥 Thành Viên Nhóm & Phân Công
 
-* `ProxyApp/`: Ứng dụng di động (Vue 3, Vite, Tailwind CSS, Pinia, Capacitor 6).
-* `ProxyServer/`: Máy chủ Backend & Proxy Core Engine (ASP.NET Core, Kestrel).
-* `database/`: Quản lý lược đồ cơ sở dữ liệu PostgreSQL và Migrations.
-* `docs/`: Tài liệu kiến trúc, nghiên cứu sản phẩm và hình ảnh mockup.
+| Thành viên | GitHub | Vai trò & Hạng mục phụ trách chính |
+| :--- | :---: | :--- |
+| **Đặng Thân Cầu** | [@thancau04](https://github.com/thancau04) | Kiến trúc Monorepo, Core Proxy Engine (`.NET 8`), RESTful API (`ProxyController`), Database & Migrations, tích hợp Android Capacitor 6, tài liệu kỹ thuật & kiểm thử. |
+| **Vit-capcap** | [@Vit-capcap](https://github.com/Vit-capcap) | Giao diện Frontend (`ProxyApp` Vue 3 + Tailwind CSS), các màn hình quản trị & cấu hình proxy, thành phần UI/UX và tài liệu thiết kế giao diện. |
