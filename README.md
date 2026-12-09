@@ -52,7 +52,7 @@
 | `ProxyApp/` | Vue 3, Vite 5, Tailwind CSS, Pinia, Capacitor 6 | Ứng dụng Web SPA & Android Native (`com.tf.proxy`), lưu phiên an toàn bằng `@capacitor/preferences`, giám sát mạng qua `@capacitor/network`, tích hợp trợ lý `AISecurityHelp`. |
 | `ProxyServer/` | ASP.NET Core 8, Kestrel (`:5243`), EF Core, BCrypt | TCP Proxy Engine tự viết (`ProxyManager`, `ProxyService`), hỗ trợ `CONNECT` tunneling, `MeteredStream` giới hạn băng thông, hot-reload rule và RESTful API (`ProxyController`). |
 | `database/` | PostgreSQL SQL Migrations (`001`–`004`), `schema.sql`, `seeds/` | Lược đồ cơ sở dữ liệu chuẩn hóa cho giai đoạn mở rộng cụm đa node (`users`, `proxy_nodes`, `routing_rules`, `node_metrics`). |
-| `docs/` | Markdown Specs, Architecture, Mockups | Tài liệu phân tích yêu cầu (`CHUONG_3_PHAN_TICH_YEU_CAU.md`), hướng dẫn cài đặt & vận hành (`SETUP_AND_RUN_GUIDE.md`), bộ ảnh UI. |
+| `docs/` | Markdown Specs, Architecture, Mockups | Bộ hồ sơ kỹ thuật hoàn chỉnh: phân tích yêu cầu (`CHUONG_3_PHAN_TICH_YEU_CAU.md`), cài đặt (`SETUP_AND_RUN_GUIDE.md`), UI tokens/blueprint, codebase deep dive, báo cáo phân tích, nhật ký AI (`AI_WORKFLOW_AND_VERIFICATION_LOG.md`) & ảnh mockup. |
 | `test/` | Batch `curl` test script | Công cụ kiểm thử lưu lượng HTTP/HTTPS qua proxy và kiểm tra quy tắc chặn/mở tên miền (`random_curl_proxy.bat`). |
 | `.agent/` & `.antigravity/` & `subagents/` | Agent Constitution, Skills & Subagent Routing | Bộ quy chuẩn vận hành AI Agent (`AGENT.md`), 6 skills nghiệp vụ và điều phối 3 subagents chuyên trách. |
 
@@ -71,6 +71,11 @@
 ## 📌 Tài Liệu Dự Án
 
 * **Hướng dẫn cài đặt & vận hành:** [docs/SETUP_AND_RUN_GUIDE.md](docs/SETUP_AND_RUN_GUIDE.md) — Cài đặt Backend/Frontend, chạy đa tunnel ngrok và build APK Android.
+* **Hệ thống Design Tokens Anti-Slop:** [docs/ui/HCPROXY_DESIGN_TOKENS.md](docs/ui/HCPROXY_DESIGN_TOKENS.md) — Bảng màu OLED, typography Monospace, Tailwind config và component tham chiếu.
+* **Đặc tả Chi tiết Giao diện (UI Blueprint):** [docs/ui/HCPROXY_FULL_UI_BLUEPRINT.md](docs/ui/HCPROXY_FULL_UI_BLUEPRINT.md) — Đặc tả đầy đủ 5 màn hình, sub-components, Lucide icon map và animations.
+* **Giải phẫu Mã nguồn & Q&A Bảo vệ:** [docs/CODEBASE_DEEP_DIVE_GUIDE.md](docs/CODEBASE_DEEP_DIVE_GUIDE.md) — Dependency graph, phân tích Backend/Frontend, 4 kịch bản E2E và 10 câu hỏi bảo vệ.
+* **Báo cáo Phân tích Dự án:** [docs/PROJECT_ANALYSIS_REPORT.md](docs/PROJECT_ANALYSIS_REPORT.md) — Định lượng LOC, API map, ER schema, đánh giá nợ kỹ thuật và phân tích bảo mật OWASP.
+* **Nhật ký Quy trình & Kiểm chứng AI:** [docs/AI_WORKFLOW_AND_VERIFICATION_LOG.md](docs/AI_WORKFLOW_AND_VERIFICATION_LOG.md) — 5 case lặp prompt/phản biện kết quả AI, kết quả kiểm chứng build/sync/secrets và phối hợp nhóm.
 * **Tài liệu chuyển giao ngữ cảnh:** [PROJECT_CONTEXT.md](PROJECT_CONTEXT.md) — Tóm tắt kiến trúc Monorepo, tech stack và hiện trạng triển khai.
 * **Quy chuẩn vận hành AI Agent:** [AGENT.md](AGENT.md) — Nguyên tắc Git an toàn, bảo mật secrets và chuẩn Anti-Slop UI.
 * **Phân tích yêu cầu & PRD:** [docs/CHUONG_3_PHAN_TICH_YEU_CAU.md](docs/CHUONG_3_PHAN_TICH_YEU_CAU.md) — Product Discovery, PRD, FR/NFR, BDD Gherkin và State Machine.
@@ -85,4 +90,4 @@
 | Thành viên | GitHub | Vai trò & Hạng mục phụ trách chính |
 | :--- | :---: | :--- |
 | **Đặng Thân Cầu** | [@thancau04](https://github.com/thancau04) | Kiến trúc Monorepo, Core Proxy Engine (`.NET 8`), RESTful API (`ProxyController`), Database & Migrations, tích hợp Android Capacitor 6, tài liệu kỹ thuật & kiểm thử. |
-| **Vit-capcap** | [@Vit-capcap](https://github.com/Vit-capcap) | Giao diện Frontend (`ProxyApp` Vue 3 + Tailwind CSS), các màn hình quản trị & cấu hình proxy, thành phần UI/UX và tài liệu thiết kế giao diện. |
+| **Vit-capcap** | [@Vit-capcap](https://github.com/Vit-capcap) | Giao diện Frontend (`ProxyApp` Vue 3 + Tailwind CSS), tài liệu thiết kế (`HCPROXY_DESIGN_TOKENS.md`, `HCPROXY_FULL_UI_BLUEPRINT.md`), `AI_WORKFLOW_AND_VERIFICATION_LOG.md` & rà soát tài liệu bàn giao. |
