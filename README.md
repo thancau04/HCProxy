@@ -76,6 +76,8 @@
 * **Giải phẫu Mã nguồn & Q&A Bảo vệ:** [docs/CODEBASE_DEEP_DIVE_GUIDE.md](docs/CODEBASE_DEEP_DIVE_GUIDE.md) — Dependency graph, phân tích Backend/Frontend, 4 kịch bản E2E và 10 câu hỏi bảo vệ.
 * **Báo cáo Phân tích Dự án:** [docs/PROJECT_ANALYSIS_REPORT.md](docs/PROJECT_ANALYSIS_REPORT.md) — Định lượng LOC, API map, ER schema, đánh giá nợ kỹ thuật và phân tích bảo mật OWASP.
 * **Nhật ký Quy trình & Kiểm chứng AI:** [docs/AI_WORKFLOW_AND_VERIFICATION_LOG.md](docs/AI_WORKFLOW_AND_VERIFICATION_LOG.md) — 5 case lặp prompt/phản biện kết quả AI, kết quả kiểm chứng build/sync/secrets và phối hợp nhóm.
+* **Bộ kịch bản QA Mobile & Web:** [docs/QA_MOBILE_TEST_CHECKLIST.md](docs/QA_MOBILE_TEST_CHECKLIST.md) — Ma trận test Auth/RBAC, Hot-reload Rules, Network Resilience & các cổng build/security.
+* **Kịch bản Demo & Thuyết trình:** [docs/DEMO_SCRIPT.md](docs/DEMO_SCRIPT.md) & [docs/PRESENTATION_OUTLINE.md](docs/PRESENTATION_OUTLINE.md) — Kịch bản trình diễn 5 phút và dàn ý 10 slides bảo vệ hội đồng.
 * **Tài liệu chuyển giao ngữ cảnh:** [PROJECT_CONTEXT.md](PROJECT_CONTEXT.md) — Tóm tắt kiến trúc Monorepo, tech stack và hiện trạng triển khai.
 * **Quy chuẩn vận hành AI Agent:** [AGENT.md](AGENT.md) — Nguyên tắc Git an toàn, bảo mật secrets và chuẩn Anti-Slop UI.
 * **Phân tích yêu cầu & PRD:** [docs/CHUONG_3_PHAN_TICH_YEU_CAU.md](docs/CHUONG_3_PHAN_TICH_YEU_CAU.md) — Product Discovery, PRD, FR/NFR, BDD Gherkin và State Machine.
@@ -90,4 +92,4 @@
 | Thành viên | GitHub | Vai trò & Hạng mục phụ trách chính |
 | :--- | :---: | :--- |
 | **Đặng Thân Cầu** | [@thancau04](https://github.com/thancau04) | Kiến trúc Monorepo, Core Proxy Engine (`.NET 8`), RESTful API (`ProxyController`), Database & Migrations, tích hợp Android Capacitor 6, tài liệu kỹ thuật & kiểm thử. |
-| **Vit-capcap** | [@Vit-capcap](https://github.com/Vit-capcap) | Giao diện Frontend (`ProxyApp` Vue 3 + Tailwind CSS), tài liệu thiết kế (`HCPROXY_DESIGN_TOKENS.md`, `HCPROXY_FULL_UI_BLUEPRINT.md`), `AI_WORKFLOW_AND_VERIFICATION_LOG.md` & rà soát tài liệu bàn giao. |
+| **Vit-capcap** | [@Vit-capcap](https://github.com/Vit-capcap) | Khởi tạo toàn bộ khung giao diện Frontend (`ProxyApp` Vue 3 + Tailwind CSS trong PR `#1` / `07d35d1`), sửa lỗi đồng bộ biến môi trường AI (`PoolProxyManager.vue`), bộ tài liệu thiết kế UI (`HCPROXY_DESIGN_TOKENS.md`, `HCPROXY_FULL_UI_BLUEPRINT.md`), `AI_WORKFLOW_AND_VERIFICATION_LOG.md`, `QA_MOBILE_TEST_CHECKLIST.md` & kịch bản Demo/Thuyết trình. |
