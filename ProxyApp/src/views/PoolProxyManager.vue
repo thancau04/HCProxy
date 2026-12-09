@@ -238,16 +238,17 @@ const analyzeWithAI = async () => {
     // Ví dụ gọi qua backend wrapper để bảo mật API Key
     // const res = await apiRequest('/proxy/ai-help', 'POST', { logs: logs.value });
     
-    // DEMO: Giả lập gọi trực tiếp (Nếu bạn có Key ở .env)
-    const apiKey = import.meta.env.VITE_APP_API_GEMINI;
-    if(!apiKey) throw new Error("Missing API Key");
+    // Đọc VITE_API_GEMINI (giữ fallback VITE_APP_API_GEMINI để tương thích ngược)
+    const apiKey = import.meta.env.VITE_API_GEMINI || import.meta.env.VITE_APP_API_GEMINI;
+    if (!apiKey) throw new Error("Missing VITE_API_GEMINI in .env");
     
-    const url = `https://generativelanguage.googleapis.com/v1beta/models/gemini-2.0-flash-exp:generateContent?key=${apiKey}`;
+    const url = `https://generativelanguage.googleapis.com/v1beta/models/gemini-3.5-flash-lite:generateContent?key=${apiKey}`;
     const response = await fetch(url, {
       method: 'POST',
       headers: {'Content-Type': 'application/json'},
       body: JSON.stringify({ contents: [{ parts: [{ text: prompt }] }] })
     });
+    if (!response.ok) throw new Error(`HTTP ${response.status}`);
     const data = await response.json();
     const text = data.candidates?.[0]?.content?.parts?.[0]?.text;
     
