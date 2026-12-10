@@ -28,13 +28,15 @@
 
 <table>
   <tr>
-    <td align="center"><img src="docs/ui/screenshots/6.png" width="220" alt="Android MVP Dashboard"/><br/><sub><b>App Dashboard</b><br/>Tổng quan & điều hướng nhanh</sub></td>
-    <td align="center"><img src="docs/ui/screenshots/7.png" width="220" alt="Android MVP Server Info"/><br/><sub><b>Server Info & Port List</b><br/>Giám sát Host, IP & các cổng proxy</sub></td>
-    <td align="center"><img src="docs/ui/screenshots/8.png" width="220" alt="Android MVP Proxy Pool Manager"/><br/><sub><b>Proxy Pool Manager</b><br/>Quản lý instance & Live Terminal</sub></td>
+    <td align="center"><img src="docs/ui/screenshots/app_01_dashboard.png" width="180" alt="App Dashboard CProxy"/><br/><sub><b>1. App Dashboard (CProxy)</b><br/>Tổng quan & 5 Active nodes</sub></td>
+    <td align="center"><img src="docs/ui/screenshots/app_02_server_info.png" width="180" alt="Server Info & Port List"/><br/><sub><b>2. Server Info & Port List</b><br/>Host THANCAU, IP LAN & các cổng</sub></td>
+    <td align="center"><img src="docs/ui/screenshots/app_03_admin_manager.png" width="180" alt="Admin Proxy Manager"/><br/><sub><b>3. Admin Proxy Manager</b><br/>Single/Batch Create & quản trị đa user</sub></td>
+    <td align="center"><img src="docs/ui/screenshots/app_04_pool_live_logs.png" width="180" alt="Pool Manager & Live Logs"/><br/><sub><b>4. Pool Manager & Live Logs</b><br/>Cổng :4567 LIVE, JSON log & AI ANALYZE</sub></td>
+    <td align="center"><img src="docs/ui/screenshots/app_05_hot_reload_config.png" width="180" alt="Hot-Reload Config"/><br/><sub><b>5. Hot-Reload Config (:4567)</b><br/>Bandwidth, Time Window, Forward & Rules</sub></td>
   </tr>
 </table>
 
-> **Ghi chú:** Bộ ảnh `1.png`–`5.png` là bản thiết kế mục tiêu v2 (Figma Anti-Slop UI), còn `6.png`–`8.png` là ảnh chụp ứng dụng MVP đang chạy thực tế trên thiết bị Android qua Capacitor 6.
+> **Ghi chú:** Bộ ảnh `1.png`–`5.png` là bản thiết kế mục tiêu v2 (Figma Anti-Slop UI), còn `app_01`–`app_05` là 5 ảnh chụp ứng dụng `CProxy` đang chạy thực tế trên thiết bị Android thật qua Capacitor 6.
 
 ---
 
