@@ -40,8 +40,9 @@
 
 ## 🎬 Video Demo
 
-<!-- TODO: Dán link Video Demo (GitHub user-attachments .mp4 hoặc YouTube/Drive) vào dòng dưới -->
-> 🚧 **Đang cập nhật:** Video demo quy trình khởi chạy Backend `.NET 8`, điều khiển proxy trên Android App và kiểm thử `curl` lọc domain sẽ được bổ sung tại đây.
+[![HCProxy End-to-End Video Demo](https://img.youtube.com/vi/GL0cfxOuehc/hqdefault.jpg)](https://youtu.be/GL0cfxOuehc)
+
+* **Link xem trực tiếp trên YouTube:** https://youtu.be/GL0cfxOuehc *(Thời lượng 05:56 — Demo điều khiển Proxy trên thiết bị Android thật qua ngrok tunnel, cấu hình nóng Whitelist/Blacklist không cần restart, xem Live Logs & AI Security Analysis).*
 
 ---
 
