@@ -1,6 +1,6 @@
 # 📱 CProxy Frontend (Web & Mobile App)
 
-Giao diện người dùng cho hệ thống **CProxy**, được phát triển bằng **Vue 3 + Vite + TailwindCSS + Capacitor**.
+Giao diện người dùng cho hệ thống **HCProxy** (*tên ứng dụng client hiển thị trên Web & Android APK: **CProxy***), được phát triển bằng **Vue 3 + Vite + TailwindCSS + Capacitor 6**.
 
 ---
 

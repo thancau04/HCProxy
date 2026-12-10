@@ -95,12 +95,8 @@
           >
             <div class="px-6 py-4 border-t border-gray-100 bg-white space-y-3">
               <div class="flex items-center gap-3">
-                <Facebook class="h-5 w-5 text-blue-600" />
-                <span class="font-medium">/thancau.c12</span>
-              </div>
-              <div class="flex items-center gap-3">
-                <MessageCircle class="h-5 w-5 text-green-600" />
-                <span class="font-medium">0365 434 168</span>
+                <Github class="h-5 w-5 text-gray-800" />
+                <span class="font-medium">github.com/thancau04</span>
               </div>
               <div class="flex items-center gap-3">
                 <Mail class="h-5 w-5 text-red-500" />
@@ -795,8 +791,7 @@ import {
   Server,
   Info as InfoIcon,
   Contact,
-  Facebook,
-  MessageCircle,
+  Github,
   Mail,
   Radio,
   Rocket,
@@ -832,16 +827,10 @@ let chartUpdateInterval = null;
 
 const contacts = [
   {
-    title: "Facebook",
-    info: "/thancau.c12",
-    icon: Facebook,
-    color: "text-blue-600",
-  },
-  {
-    title: "Zalo",
-    info: "0365 434 168",
-    icon: MessageCircle,
-    color: "text-green-600",
+    title: "GitHub",
+    info: "github.com/thancau04",
+    icon: Github,
+    color: "text-gray-800",
   },
   {
     title: "Email",
