@@ -1,7 +1,7 @@
 # 📐 CPROXY — FULL UI/UX BLUEPRINT & COMPONENT MAP
 ### Bản Đặc Tả Sao Chép Giao Diện 1:1 (v1.0)
 
-> **Nguồn gốc**: Reverse-engineered từ `proxy-app/src/` (dự án CProxy)
+> **Nguồn gốc**: Reverse-engineered từ `ProxyApp/src/` (client CProxy thuộc hệ sinh thái HCProxy)
 > **Mục tiêu**: Tái hiện nguyên bản toàn bộ giao diện sang dự án CProxy
 > **Ngày lập**: 2026-09-26
 
@@ -402,9 +402,8 @@ Description: text-gray-500 text-xs mt-0.5
 │ │ [Contact icon ● blue] Contact        │ │
 │ │ Get in touch            [ChevronDown]│ │
 │ ├──────────────────────────────────────┤ │
-│ │ [Facebook] /thancau.c12                  │ │
-│ │ [MessageCircle] 0365 434 168          │ │
-│ │ [Mail] dangthancau@gmail.com       │ │
+│ │ [Github] github.com/thancau04              │ │
+│ │ [Mail] dangthancau@gmail.com             │ │
 │ └──────────────────────────────────────┘ │
 │                                          │
 │ ┌─ Accordion Item: Server Info ────────┐ │

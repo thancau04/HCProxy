@@ -56,7 +56,7 @@ Thay vì dùng AI theo kiểu hỏi-đáp rời rạc, nhóm chuẩn hóa ngữ 
 
 ### Case 5: Minh bạch hóa chênh lệch Kiến trúc (ADR: SQLite MVP vs. PostgreSQL Scale)
 * **Vấn đề phát hiện:** Tài liệu kiến trúc ban đầu (`AGENT.md`, `database/migrations/001–004`) thiết kế cho PostgreSQL, trong khi backend `ProxyServer` (`.NET 8`) chạy thực tế bằng SQLite + EF Core (`proxy.db`) để tối ưu cài đặt nhanh trong phạm vi đồ án.
-* **Phản biện & Giải pháp (`a28cf6c`):** Thay vì để tài liệu và mã nguồn mâu thuẫn ngầm, nhóm bổ sung mục **Quyết Định Kiến Trúc & Lộ Trình Nâng Cấp (ADR)** ngay trong `README.md`, giải thích rõ SQLite là lựa chọn cho **Phase 1 (MVP)** còn `database/` + `skills/sqlite-to-postgres-migration.md` là hạ tầng chuẩn bị sẵn cho **Phase 2 (Production Cluster)**, đồng thời phân biệt rõ 5 ảnh thiết kế Figma (`1.png`–`5.png`) với 3 ảnh chụp MVP chạy thật trên Android (`6.png`–`8.png`).
+* **Phản biện & Giải pháp (`a28cf6c`, `20664a7`):** Thay vì để tài liệu và mã nguồn mâu thuẫn ngầm, nhóm bổ sung mục **Quyết Định Kiến Trúc & Lộ Trình Nâng Cấp (ADR)** ngay trong `README.md`, giải thích rõ SQLite là lựa chọn cho **Phase 1 (MVP)** còn `database/` + `skills/sqlite-to-postgres-migration.md` là hạ tầng chuẩn bị sẵn cho **Phase 2 (Production Cluster)**, đồng thời phân biệt rõ 5 ảnh thiết kế Figma (`1.png`–`5.png`) với 5 ảnh chụp MVP `CProxy` chạy thật trên Android (`app_01_dashboard.png`–`app_05_hot_reload_config.png`).
 
 ---
 
@@ -79,7 +79,7 @@ Mọi thành phần sau khi AI hỗ trợ sinh mã hoặc hợp nhất đều đ
 
 | Thành viên | GitHub | Phạm vi đóng góp & Kiểm tra chéo |
 | :--- | :---: | :--- |
-| **Đặng Thân Cầu** | `@thancau04` | Kiến trúc Monorepo, Core Proxy Engine (`.NET 8`), RESTful API (`ProxyController`), Database & Migrations, tích hợp Android Capacitor 6, kiểm chứng build & bảo mật, review Pull Request. |
-| **Vit-capcap** | `@Vit-capcap` | Thiết kế & triển khai giao diện Frontend (`ProxyApp` Vue 3 + Tailwind CSS, PR `#1`), tài liệu `HCPROXY_DESIGN_TOKENS.md` & `HCPROXY_FULL_UI_BLUEPRINT.md`, nhật ký quy trình & kiểm chứng AI (PR nhánh `docs/ai-workflow-verification-log`). |
+| **Đặng Thân Cầu** | `@thancau04` | Kiến trúc Monorepo, Core Proxy Engine (`.NET 8`), RESTful API (`ProxyController`), Database & Migrations, tích hợp Android Capacitor 6, kiểm chứng build & bảo mật, đồng bộ tài liệu kiến trúc (`AGENT.md`, `PROJECT_CONTEXT.md`, `deploy/docker-compose.yml`), review & merge Pull Requests. |
+| **Vit-capcap** | `@Vit-capcap` | Thiết kế & triển khai giao diện Frontend (`ProxyApp` Vue 3 + Tailwind CSS, PR `#1`), chuẩn hóa `PoolProxyManager.vue` (`gemini-3.5-flash-lite`, PR `#13`), bộ tài liệu thiết kế UI (`HCPROXY_DESIGN_TOKENS.md`, `HCPROXY_FULL_UI_BLUEPRINT.md`), `AI_WORKFLOW_AND_VERIFICATION_LOG.md` (PR `#10`), `QA_MOBILE_TEST_CHECKLIST.md`, kịch bản Demo/Thuyết trình (PR `#14`) & dọn dẹp tài nguyên UI/docs cuối kỳ. |
 
-* **Quản lý công việc trên GitHub Issues (`#2`–`#9`):** Toàn bộ đầu việc chính của đồ án được phân rã thành 8 Issues có checklist nghiệm thu rõ ràng, gắn assignee theo từng thành viên và chỉ đóng kèm comment xác nhận kết quả kiểm chứng + mã commit tương ứng.
+* **Quản lý công việc trên GitHub Issues (`#2`–`#9`, `#11`, `#12`) & Pull Requests (`#1`, `#10`, `#13`, `#14`):** Toàn bộ 10 đầu việc chính của đồ án được phân rã thành Issues có checklist nghiệm thu rõ ràng, gắn assignee theo từng thành viên, đóng kèm comment xác nhận kết quả kiểm chứng và hợp nhất chéo qua Pull Requests trước khi đẩy lên `main`.

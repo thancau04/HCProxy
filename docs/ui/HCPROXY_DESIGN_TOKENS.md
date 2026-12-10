@@ -1,5 +1,5 @@
 # CProxy Design System Tokens & UI Specifications
-> **Source Repository:** `./CProxy/proxy-app`  
+> **Source Repository:** `ProxyApp/`  
 > **Target Project:** `CProxy`  
 > **Author:** Principal Design Systems Architect & Senior Frontend Engineer  
 > **Version:** 1.0.0 (Production Transfer Ready)  
@@ -9,7 +9,7 @@
 
 ## 1. BẢNG DESIGN TOKENS HOÀN CHỈNH (COMPREHENSIVE DESIGN TOKENS)
 
-Toàn bộ hệ thống token dưới đây được trích xuất 100% từ mã nguồn thực tế của `proxy-app` (`theme.css`, `tailwind.config.js`, `ServerInfo.vue`, `ProxyConfig.vue`, `CreateProxy.vue`, `PoolProxyManager.vue`, `AppDashboard.vue`).
+Toàn bộ hệ thống token dưới đây được trích xuất 100% từ mã nguồn thực tế của `ProxyApp` (`theme.css`, `tailwind.config.js`, `ServerInfo.vue`, `ProxyConfig.vue`, `CreateProxy.vue`, `PoolProxyManager.vue`, `AppDashboard.vue`).
 
 ### 1.1. Bảng Màu Nền & Bề Mặt (Surfaces & Backgrounds)
 
