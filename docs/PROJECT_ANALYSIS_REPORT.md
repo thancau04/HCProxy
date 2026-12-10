@@ -28,27 +28,27 @@
 
 **CProxy** là một hệ thống mạng và ứng dụng quản lý máy chủ proxy đa người dùng (Multi-tenant) dạng đa cổng (Multi-port). Hệ thống cho phép người dùng tự phục vụ (Self-service) tạo, cấu hình, phân quyền, kiểm soát dung lượng băng thông, lọc nội dung tên miền và giám sát thời gian thực các phiên proxy độc lập trên từng cổng mạng (TCP port) riêng biệt.
 
-Dự án được xây dựng và hoàn thiện nhằm phục vụ báo cáo **Đồ án Thực tập Doanh nghiệp**, giải quyết bài toán thực tế về việc cấp phát proxy động cho các tác vụ kiểm thử tự động, crawl dữ liệu và bảo mật duyệt web nội bộ.
+Dự án được xây dựng và hoàn thiện nhằm phục vụ **đồ án xây dựng sản phẩm AI Product (HCProxy)**, giải quyết bài toán thực tế về việc cấp phát proxy động cho các tác vụ kiểm thử tự động, crawl dữ liệu và bảo mật duyệt web nội bộ.
 
 ### Kiến trúc tổng quan
 
 | Phân hệ / Tầng | Vai trò kiến trúc | Công nghệ chủ đạo | Ghi chú vận hành |
 |---|---|---|---|
-| **Client Frontend (`proxy-app/`)** | Web SPA Dashboard & Ứng dụng Android | Vue 3 + Vite + TailwindCSS + Capacitor 6 | Đa nền tảng (Web + Android APK) |
+| **Client Frontend (`ProxyApp/`)** | Web SPA Dashboard & Ứng dụng Android | Vue 3 + Vite + TailwindCSS + Capacitor 6 | Đa nền tảng (Web + Android APK) |
 | **Server Backend (`ProxyServer/`)** | REST API Control Plane + Data Plane Proxy Engine | ASP.NET Core 8.0 (.NET 8) + raw TcpListener | Tự xây dựng Socket-level Proxy Engine |
-| **Database** | Lưu trữ người dùng, cấu hình proxy, giao diện mạng | SQLite (Entity Framework Core 9) | File cơ sở dữ liệu cục bộ `proxy.db` |
+| **Database** | Lưu trữ người dùng, cấu hình proxy, giao diện mạng | SQLite (Entity Framework Core 9) | File cơ sở dữ liệu cục bộ `proxy.db` (Phase 2 có `database/` PostgreSQL) |
 | **Network Tunneling** | Publicize API cục bộ ra Internet | ngrok v3 tunnel | Domain tĩnh HTTPS cho mobile kết nối |
-| **Testing Suite (`test/`)** | Kiểm thử chức năng proxy & script tự động | Batch Script (`curl`) + metadata | Kiểm thử chuyển tiếp HTTP/HTTPS đa cổng |
+| **Testing Suite (`test/`)** | Kiểm thử chức năng proxy & script tự động | Batch Script (`curl`) | Kiểm thử chuyển tiếp HTTP/HTTPS đa cổng |
 
 ```mermaid
 graph TD
     subgraph "Tầng Giao Diện (Client Layer)"
-        A["Vue 3 Web App<br/>(proxy-app :8080)"]
+        A["Vue 3 Web App<br/>(ProxyApp :8080)"]
         B["Android App<br/>(Capacitor APK)"]
     end
 
     subgraph "Đường Hầm Mạng (Network Tunnel)"
-        C["ngrok HTTPS Tunnel<br/>(heroism-kilogram-matchbook.ngrok-free.dev)"]
+        C["ngrok HTTPS Tunnel<br/>(<YOUR_NGROK_DOMAIN>.ngrok-free.dev)"]
     end
 
     subgraph "Tầng Máy Chủ Điều Khiển & Proxy (Server Layer)"
@@ -84,22 +84,22 @@ graph TD
 
 ## 2. Tech Stack Chi Tiết
 
-### 2.1 Client Frontend (`proxy-app/`)
+### 2.1 Client Frontend (`ProxyApp/`)
 
 | Thành phần | Phiên bản / Cấu hình | File tham chiếu | Hiện trạng trong Source Code |
 |---|---|---|---|
-| **Framework** | Vue 3.4.0 (Composition API, `<script setup>`) | `proxy-app/package.json` | Hoạt động chính |
-| **Build Tool** | Vite 5.2.0 | `proxy-app/vite.config.js` | Tối ưu hóa bundle, alias `@ -> src`, port 8080 |
-| **Ngôn ngữ** | JavaScript (ES Module, Node ECMAScript) | `proxy-app/package.json` | `"type": "module"` |
-| **CSS Framework** | TailwindCSS 3.4.3 + PostCSS + Autoprefixer | `proxy-app/tailwind.config.js` | Quản lý toàn bộ giao diện, responsive breakpoints |
-| **UI Primitive** | Radix Vue 1.9.0 (Headless UI) | `proxy-app/package.json` | Xây dựng Accordion, Dialog, Toast, Tabs |
-| **Icon Set** | Lucide Vue Next 0.344.0 | `proxy-app/package.json` | Hệ thống vector icon chuẩn SVG |
-| **Routing** | Vue Router 4.3.0 (HTML5 History Mode) | `proxy-app/src/router/index.js` | 102 lines; hỗ trợ Navigation Guard (Auth & Admin role) |
-| **HTTP Client** | Axios 1.6.0 | `proxy-app/src/utils/api.js` | 61 lines; cấu hình interceptor tự động tiêm query `token` |
-| **Mobile Runtime** | Capacitor 6.0.0 (Android) | `proxy-app/capacitor.config.json` | Đóng gói Web App thành native Android App |
-| **AI Integration** | Google Gemini API (`gemini-2.5-flash` client-side) | `proxy-app/src/components/AIHAnsHelp.vue` | Phân tích nhật ký truy cập (Access Logs) bằng AI |
-| **State Management** | Pinia 2.1.0 | `proxy-app/src/store/index.js` & `main.js` | ⚠️ **Đã cài đặt nhưng bị comment-out** tại `main.js` (L2, L10); ứng dụng hiện quản lý state qua `localStorage` |
-| **Component Library** | Vuetify 3 | `proxy-app/src/plugins/vuetify.js` | ⚠️ **File mồ côi (Orphaned)**: File tồn tại nhưng Vuetify **không có trong `package.json`** và không được import vào `main.js` |
+| **Framework** | Vue 3.4.0 (Composition API, `<script setup>`) | `ProxyApp/package.json` | Hoạt động chính |
+| **Build Tool** | Vite 5.2.0 | `ProxyApp/vite.config.js` | Tối ưu hóa bundle, alias `@ -> src`, port 8080 |
+| **Ngôn ngữ** | JavaScript (ES Module, Node ECMAScript) | `ProxyApp/package.json` | `"type": "module"` |
+| **CSS Framework** | TailwindCSS 3.4.3 + PostCSS + Autoprefixer | `ProxyApp/tailwind.config.js` | Quản lý toàn bộ giao diện, responsive breakpoints |
+| **UI Primitive** | Radix Vue 1.9.0 (Headless UI) | `ProxyApp/package.json` | Xây dựng Accordion, Dialog, Toast, Tabs |
+| **Icon Set** | Lucide Vue Next 0.344.0 | `ProxyApp/package.json` | Hệ thống vector icon chuẩn SVG |
+| **Routing** | Vue Router 4.3.0 (HTML5 History Mode) | `ProxyApp/src/router/index.js` | 102 lines; Navigation Guard đọc `@capacitor/preferences` (Auth & Admin role) |
+| **HTTP Client** | Axios 1.6.0 | `ProxyApp/src/utils/api.js` | 123 lines; interceptor bất đồng bộ đọc `auth_token` từ `@capacitor/preferences`, gắn `Authorization: Bearer` + param tương thích ngược, timeout 10s và GET exponential-backoff retry |
+| **Mobile Runtime** | Capacitor 6.0.0 (Android) | `ProxyApp/capacitor.config.json` | Đóng gói Web App thành native Android App (đồng bộ 7 plugins) |
+| **AI Integration** | Google Gemini API (`gemini-3.5-flash-lite` client-side) | `ProxyApp/src/components/AISecurityHelp.vue` | Phân tích nhật ký truy cập (Access Logs) bằng AI |
+| **State Management** | Pinia 2.1.0 | `ProxyApp/src/store/index.js` & `main.js` | Store `useAuthStore` tích hợp `@capacitor/preferences` (đang giữ comment tại `main.js` L2, L10; components hiện dùng helper `api.js` + `Preferences`) |
+| **Component Library** | Vuetify 3 | *(Đã dọn)* | ✅ **Đã dọn sạch file mồ côi `vuetify.js` khỏi `ProxyApp/`** (UI chuẩn hóa hoàn toàn trên Tailwind + Radix Vue) |
 
 ### 2.2 Server Backend (`ProxyServer/`)
 
@@ -216,51 +216,50 @@ Toàn bộ số dòng mã nguồn (Lines of Code - LOC) dưới đây đã đư�
 │       └── Properties/
 │           └── launchSettings.json                   # 82 dòng   – Kestrel profile: http://0.0.0.0:5243
 │
-├── proxy-app/                                        # [Frontend Client Root]
-│   ├── package.json                                  # 38 dòng   – 13 dependencies + 6 devDependencies
+├── ProxyApp/                                         # [Frontend Client Root]
+│   ├── package.json                                  # 38 dòng   – Dependencies & scripts (Vite + Capacitor 6)
 │   ├── vite.config.js                                # 12 dòng   – Port 8080, alias @, plugin vue
-│   ├── capacitor.config.json                         # 6 dòng    – appId "com.tf.proxy", appName "CProxy"
+│   ├── capacitor.config.json                         # 10 dòng   – appId "com.tf.proxy", appName "CProxy"
 │   ├── tailwind.config.js                            # 20 dòng   – Cấu hình TailwindCSS
 │   ├── postcss.config.js                             # 6 dòng    – Autoprefixer & Tailwind plugin
 │   ├── index.html                                    # 13 dòng   – HTML entry, viewport, title
-│   ├── .env                                          # 13 dòng   – VITE_API_BASE_URL, VITE_API_GEMINI
+│   ├── .env.example                                  # 12 dòng   – Mẫu VITE_API_BASE_URL, VITE_API_GEMINI (.env bị gitignore)
 │   │
 │   ├── src/
-│   │   ├── main.js                                   # 13 dòng   – Khởi tạo Vue app, router (Pinia bị đóng)
-│   │   ├── App.vue                                   # 5 dòng    – Root component: <router-view />
+│   │   ├── main.js                                   # 13 dòng   – Khởi tạo Vue app, router (Pinia để tùy chọn)
+│   │   ├── App.vue                                   # Root component: <router-view />
 │   │   │
+│   │   ├── composables/
+│   │   │   └── useConnectivity.js                    # Giám sát mạng @capacitor/network + fallback trình duyệt
 │   │   ├── router/
 │   │   │   └── index.js                              # 102 dòng  – 5 routes, Navigation Guard, role validation
 │   │   ├── store/
-│   │   │   └── index.js                              # 21 dòng   – Store Pinia mẫu (chưa mount vào app)
-│   │   ├── plugins/
-│   │   │   └── vuetify.js                            # 14 dòng   – Setup Vuetify (mồ côi, không mount)
+│   │   │   └── index.js                              # Store Pinia (`useAuthStore`) với `@capacitor/preferences`
 │   │   ├── utils/
-│   │   │   └── api.js                                # 61 dòng   – Axios wrapper, auto-attach token query
+│   │   │   ├── api.js                                # 123 dòng  – Axios wrapper, Bearer + retry backoff
+│   │   │   ├── errors.js                             # Chuẩn hóa thông báo lỗi
+│   │   │   └── safeApiCall.js                        # Wrapper gọi API an toàn
 │   │   │
 │   │   ├── views/
-│   │   │   ├── UserLogin.vue                         # 209 dòng  – Form đăng nhập, toast thông báo
-│   │   │   ├── UserRegister.vue                      # 232 dòng  – Form đăng ký tài khoản mới
-│   │   │   ├── AppDashboard.vue                      # 355 dòng  – Dashboard quản trị, card thống kê, modal mạng
-│   │   │   ├── PoolProxyManager.vue                  # 292 dòng  – Quản lý danh sách proxy, terminal log, dialog AI
-│   │   │   └── AdminConfig.vue                       # 646 dòng  – Bảng điều khiển Admin: thao tác hàng loạt, phân quyền
+│   │   │   ├── UserLogin.vue                         # Form đăng nhập, lưu Preferences, toast thông báo
+│   │   │   ├── UserRegister.vue                      # Form đăng ký tài khoản mới
+│   │   │   ├── AppDashboard.vue                      # Dashboard quản trị, card thống kê, modal mạng
+│   │   │   ├── PoolProxyManager.vue                  # Quản lý danh sách proxy, terminal log, dialog AI
+│   │   │   └── AdminConfig.vue                       # Bảng điều khiển Admin: thao tác hàng loạt, phân quyền
 │   │   │
 │   │   └── components/
-│   │       ├── ServerInfo.vue                        # 1052 dòng – Giao diện đa tab (Overview/About/Contact), biểu đồ polling
-│   │       ├── ProxyConfig.vue                       # 592 dòng  – Cấu hình whitelist, blacklist, method, giờ, forward proxy
-│   │       ├── CreateProxy.vue                       # 218 dòng  – Dialog tạo cổng proxy đơn lẻ & hàng loạt
-│   │       ├── AISecurityHelp.vue                    # 398 dòng  – Hộp thoại AI Security Audit (Gemini API)
-│   │       └── ActivitySparkline.vue                 # 130 dòng  – Biểu đồ SVG sparkline hiển thị lưu lượng
+│   │       ├── ServerInfo.vue                        # Giao diện đa tab (Overview/About/Contact), biểu đồ polling
+│   │       ├── ProxyConfig.vue                       # Cấu hình whitelist, blacklist, method, giờ, forward proxy
+│   │       ├── CreateProxy.vue                       # Dialog tạo cổng proxy đơn lẻ & hàng loạt
+│   │       ├── AISecurityHelp.vue                    # Hộp thoại AI Security Audit (`gemini-3.5-flash-lite`)
+│   │       └── ActivitySparkline.vue                 # Biểu đồ SVG sparkline hiển thị lưu lượng
 │   │
-│   └── android/                                      # Android Native Wrapper (Capacitor)
+│   └── android/                                      # Android Native Wrapper (Capacitor 6)
 │       ├── app/build.gradle                          # Cấu hình SDK: compileSdk 34, minSdk 22, targetSdk 34
 │       └── app/src/main/res/values/strings.xml       # Định nghĩa tên ứng dụng Android
 │
 ├── test/                                             # [Công Cụ & Script Kiểm Thử]
-│   ├── random_curl_proxy.bat                         # 83 dòng   – Batch script menu test HTTP HEAD qua curl
-│   ├── test_meta.json                                # 7 dòng    – Dữ liệu tài khoản & cổng kiểm thử
-│   ├── e2e_test_runner.ps1                           # 0 dòng    – File chờ mở rộng kịch bản tự động
-│   └── verify_db_integrity.py                        # 0 dòng    – File chờ mở rộng kịch bản CSDL
+│   └── random_curl_proxy.bat                         # Batch script menu test HTTP HEAD qua curl (secrets & stub rỗng đã loại khỏi Git)
 │
 └── docs/                                             # [Tài Liệu Kỹ Thuật Hệ Thống]
     ├── PROJECT_ANALYSIS_REPORT.md                    # Tài liệu đặc tả & phân tích toàn diện mã nguồn
@@ -303,7 +302,7 @@ Toàn bộ số dòng mã nguồn (Lines of Code - LOC) dưới đây đã đư�
 | 23 | **Admin: Quản lý danh sách người dùng** | `ProxyController.cs` L664 (`GetUsers`) | `AdminConfig.vue` | ✅ Hoạt động |
 | 24 | **AI Security Audit (Phân tích nhật ký)** | Gọi API Google Gemini từ Client | `AISecurityHelp.vue` | ✅ Hoạt động (Gemini Flash) |
 | 25 | **Tự phục hồi sau khởi động lại** | `ProxyManager.cs` L1157 (`RestoreRunningProxiesAsync`)| — | ✅ Hoạt động |
-| 26 | **Build ứng dụng Android** | Cấu hình qua Capacitor 6 | `proxy-app/android/` | ✅ Hoạt động (Gradle 8.2) |
+| 26 | **Build ứng dụng Android** | Cấu hình qua Capacitor 6 | `ProxyApp/android/` | ✅ Hoạt động (Gradle 8.2) |
 
 ---
 
@@ -486,14 +485,14 @@ erDiagram
 5. **Khả năng tự phục hồi (Self-Healing on Boot):** Hàm `RestoreRunningProxiesAsync` đọc trạng thái `IsRunning` từ CSDL và tự động tái khởi động các listener ngay khi backend khởi chạy lại.
 6. **Thuật toán so khớp tên miền linh hoạt:** Kiểm tra cả tên miền chính xác và tên miền con (`domain == allowed || domain.EndsWith("." + allowed)`), ngăn chặn việc lách rule qua subdomain.
 
-### 9.2 Các Tồn Tại Kỹ Thuật Cần Cải Thiện (Technical Debts)
+### 9.2 Các Tồn Tại Kỹ Thuật & Trạng Thái Xử Lý (Technical Debts)
 
-1. **Dead Code trong `ProxyManager.cs`:** 961 dòng code đầu tiên (từ dòng 1 đến dòng 961) là mã nguồn cũ đã bị chú thích toàn bộ bằng `//`. Cần được dọn dẹp để giảm kích thước tệp và tránh gây nhầm lẫn khi đọc code.
-2. **`ProxyService.cs` chỉ đóng vai trò Keep-Alive rỗng:** Phương thức `ExecuteAsync` của `ProxyService` bị comment phần lớn logic xử lý client và chỉ còn một vòng lặp `while` gọi `await Task.Delay(1000)` để duy trì `IHostedService`.
-3. **Tài nguyên mồ côi (Orphaned Assets) tại Frontend:** 
-   - `proxy-app/src/plugins/vuetify.js` (14 dòng) tồn tại nhưng không được cài đặt trong `package.json` và không được mount trong `main.js`.
-   - Store Pinia (`src/store/index.js`) được viết sẵn nhưng bị comment tại `main.js`.
-4. **File kiểm thử rỗng (Placeholder Files):** Trong thư mục `test/`, hai tệp `e2e_test_runner.ps1` và `verify_db_integrity.py` hiện có dung lượng 0 byte, chưa có mã thực thi tự động.
+1. ~~**Dead Code trong `ProxyManager.cs`:**~~ ✅ **Đã xử lý trên `HCProxy`** — 965 dòng mã nguồn cũ bị comment đã được loại bỏ hoàn toàn trước khi tích hợp vào repo, giữ lại lõi engine sạch.
+2. **`ProxyService.cs` chỉ đóng vai trò Keep-Alive rỗng:** Phương thức `ExecuteAsync` của `ProxyService` bị comment phần lớn logic xử lý client và chỉ còn một vòng lặp `while` gọi `await Task.Delay(1000)` để duy trì `IHostedService` (lõi accept loop chuyển sang `ProxyManager`).
+3. **Tài nguyên mồ côi (Orphaned Assets) tại Frontend:**
+   - ~~`ProxyApp/src/plugins/vuetify.js` (14 dòng)~~ ➜ ✅ **Đã xóa khỏi `ProxyApp/`**.
+   - Store Pinia (`ProxyApp/src/store/index.js` với `useAuthStore`) được cập nhật sẵn cho `@capacitor/preferences` nhưng tạm giữ comment tại `main.js`.
+4. ~~**File kiểm thử rỗng (`e2e_test_runner.ps1`, `verify_db_integrity.py`):**~~ ✅ **Đã loại bỏ khỏi repo `HCProxy`** — giữ lại kịch bản thực thi `test/random_curl_proxy.bat` và bổ sung bảng kiểm thử `docs/QA_MOBILE_TEST_CHECKLIST.md`.
 5. **Cố định kích thước Buffer 4096 bytes:** Kích thước đệm 4KB là nhỏ đối với các luồng truyền tải file dung lượng lớn hoặc video streaming, làm tăng số lượng context-switch giữa user-space và kernel-space.
 6. **Truy vấn DNS lặp lại mỗi request HTTP:** Hàm `Dns.GetHostAddressesAsync(domain)` được gọi ở mỗi request HTTP chuyển tiếp thay vì sử dụng cơ chế DNS Caching cục bộ, làm tăng độ trễ (latency).
 
@@ -503,14 +502,14 @@ erDiagram
 
 ### 10.1 Các Lỗ Hổng Bảo Mật Được Phát Hiện
 
-| # | Điểm yếu an toàn thông tin | Phân loại rủi ro | Mức độ | Vị trí Source Code | Hệ quả & Nguy cơ |
+| # | Điểm yếu an toàn thông tin | Phân loại rủi ro | Mức độ / Trạng thái | Vị trí Source Code | Hệ quả & Ghi chú kiểm soát |
 |---|---|---|---|---|---|
-| 1 | **Truyền Token và Password qua URL Query** | OWASP A02: Cryptographic Failures | 🔴 Nghiêm trọng | `ProxyController.cs` L30, L52, L95; `api.js` L16 | Mật khẩu và Token bị lộ trong URL bar, Browser History, Web Server Access Log, Proxy Log |
+| 1 | **Hỗ trợ truyền Token qua URL Query** *(tương thích ngược)* | OWASP A02: Cryptographic Failures | 🟡 Trung bình *(Đã bổ sung Bearer Header)* | `ProxyController.cs`; `ProxyApp/src/utils/api.js` | Frontend đã ưu tiên gửi header `Authorization: Bearer <token>`, nhưng Backend vẫn giữ `[FromQuery] token` để tương thích ngược nên cần loại bỏ hoàn toàn ở Phase 2 |
 | 2 | **CORS mở toàn diện (`AllowAll`)** | OWASP A05: Security Misconfiguration | 🔴 Nghiêm trọng | `Program.cs` L12–20 | Bất kỳ website độc hại nào người dùng truy cập đều có thể gửi request AJAX tới `localhost:5243` |
-| 3 | **Token phiên làm việc vĩnh viễn** | OWASP A07: Identification and Auth Failures | 🟡 Cao | `ProxyController.cs` L42, L61 | GUID token không có trường thời gian hết hạn (Expiration TTL), nếu lộ sẽ bị chiếm quyền vĩnh viễn |
-| 4 | **Lộ khóa API và Token mạng trong mã nguồn** | OWASP A07: Identification and Auth Failures | 🟡 Cao | `proxy-app/.env`, `ngrok.yml`, `SETUP_AND_RUN_GUIDE.md` | Gemini API Key và Authtoken ngrok bị lưu trực tiếp trong repo |
-| 5 | **Không thiết lập Socket Connection Timeout** | CWE-400: Uncontrolled Resource Consumption | 🟡 Cao | `ProxyManager.cs` L1774, L1857 | `TcpClient.ConnectAsync` không có timeout; nếu host đích drop packet, socket sẽ treo và cạn kiệt tài nguyên hệ thống |
-| 6 | **Cổng Proxy không yêu cầu xác thực người dùng** | OWASP A01: Broken Access Control | 🟡 Cao | `ProxyManager.cs` (Thiếu logic Auth) | Bất kỳ ai quét được IP và Port đang mở đều có thể dùng proxy của hệ thống làm open proxy để duyệt web |
+| 3 | **Token phiên làm việc không TTL** | OWASP A07: Identification and Auth Failures | 🟡 Cao | `ProxyController.cs` | GUID token chưa có Expiration TTL; cần thay bằng JWT có chữ ký HMAC-SHA256 & Refresh Token ở Phase 2 |
+| 4 | ~~**Lộ khóa API và Token mạng trong mã nguồn**~~ | OWASP A07: Identification and Auth Failures | ✅ **Đã khắc phục trên `HCProxy`** | `.gitignore`, `.env.example`, `ngrok.example.yml`, `SETUP_AND_RUN_GUIDE.md` | Đã loại `.env`, `ngrok.yml`, `proxy.db`, `certificate.pfx`, `test_meta.json` vào `.gitignore`; che toàn bộ authtoken, API key và domain ngrok cá nhân trong tài liệu |
+| 5 | **Không thiết lập Socket Connection Timeout** | CWE-400: Uncontrolled Resource Consumption | 🟡 Cao | `ProxyManager.cs` | `TcpClient.ConnectAsync` chưa gắn cancellation timeout; nếu host đích drop packet, socket có thể giữ lâu |
+| 6 | **Cổng Proxy không yêu cầu xác thực người dùng** | OWASP A01: Broken Access Control | 🟡 Cao | `ProxyManager.cs` (Thiếu logic Auth) | Bất kỳ ai quét được IP và Port đang mở đều có thể dùng proxy của hệ thống làm open proxy (cần bật rule Whitelist IP hoặc Proxy-Auth khi public) |
 
 ### 10.2 Khuyến Nghị Khắc Phục Chuẩn Doanh Nghiệp
 

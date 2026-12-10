@@ -863,51 +863,54 @@ Config Endpoint (/api/proxy/config):
 
 ## 3.1 `src/utils/api.js` — Cầu nối HTTP
 
-> **File: `proxy-app/src/utils/api.js` (L1–L68)**
+> **File: `ProxyApp/src/utils/api.js` (L1–L123)**
 
-### Axios Instance (L4–L11)
+### Axios Instance (L4–L14)
 
 ```javascript
-const apiClient = axios.create({
-  baseURL: import.meta.env.VITE_API_BASE_URL || 'http://localhost:5243/api',
+const API_BASE_URL = import.meta.env.VITE_API_BASE_URL || 'http://localhost:5243/api';
+
+export const apiClient = axios.create({
+  baseURL: API_BASE_URL,
+  timeout: 10000, // Timeout 10s theo chuẩn resilience
   headers: {
     'ngrok-skip-browser-warning': 'true',  // ← Bypass trang cảnh báo ngrok
     'Content-Type': 'application/json',
+    'Accept': '*/*',
   },
 });
 ```
 
-### Request Interceptor — Tự động gắn Token (L13–L29)
+### Request Interceptor — Đọc Preferences & Gắn Token (L16–L42)
 
 ```javascript
-apiClient.interceptors.request.use((config) => {
-  const token = localStorage.getItem('token');
+apiClient.interceptors.request.use(async (config) => {
+  const { value: token } = await Preferences.get({ key: 'auth_token' });
   if (token) {
-    config.params = { ...config.params, token: token }; // ← Gắn token vào query string
+    config.headers['Authorization'] = `Bearer ${token}`; // ← Chuẩn Bearer cho REST API
+    config.params = { ...config.params, token: token };  // ← Giữ param token tương thích ngược
   }
   config.headers['ngrok-skip-browser-warning'] = 'true'; // ← Gắn lại mỗi request
   return config;
 });
 ```
 
-**Tại sao gắn token vào query string thay vì Authorization header?**
-- Backend dùng `[FromQuery] string token` thay vì middleware auth
-- Đơn giản hoá: không cần Bearer token, không cần middleware phức tạp
-- Phù hợp với mô hình đồ án: token = GUID sinh ngẫu nhiên
+**Tại sao kết hợp `Preferences` + `Bearer` + retry backoff?**
+- `@capacitor/preferences` bền vững hơn `localStorage` trên WebView Android khi app bị thu hồi bộ nhớ
+- Response interceptor tự động retry tối đa 2 lần (exponential backoff 1s → 2s) **chỉ với request `GET`** đọc dữ liệu tĩnh bị lỗi mạng/timeout/5xx (tuyệt đối không retry `POST/PUT/DELETE` hay `/probe`, `/ping`, `/health`)
 
-### `apiRequest()` — Wrapper function (L31–L58)
+### `apiRequest()` — Wrapper function (L94–L111)
 
 ```javascript
 export const apiRequest = async (url, method = 'GET', params = {}, data = {}) => {
   const response = await apiClient({ method, url, params, data });
   return response.data;  // Trả về trực tiếp response body
 };
-// Error handling: nếu 401 → có thể clear localStorage + redirect login (hiện đang comment)
 ```
 
 ## 3.2 `src/router/index.js` — Điều hướng & Bảo vệ Route
 
-> **File: `proxy-app/src/router/index.js` (L1–L102)**
+> **File: `ProxyApp/src/router/index.js` (L1–L102)**
 
 ### Route Map
 
@@ -1086,7 +1089,7 @@ await apiRequest('/proxy/config', 'POST', {}, payload);
      overallThreatLevel: "red|yellow|green"
    }
 3. Gọi TRỰC TIẾP Gemini API (không qua backend):
-   POST https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash-preview-09-2025:generateContent
+   POST https://generativelanguage.googleapis.com/v1beta/models/gemini-3.5-flash-lite:generateContent
    Body: { contents: [{ parts: [{ text: prompt }] }], generationConfig: { response_mime_type: "application/json" } }
 4. Parse JSON response → hiển thị threat indicators + progress bar + summary cards
 5. Nút "Block Domain Immediately" → gọi API cập nhật BlockedDomains
@@ -1311,7 +1314,7 @@ sequenceDiagram
     AI->>AI: prompt = "Analyze these network logs...\n" + JSON.stringify(logs)
     
     Note over AI: ═══ BƯỚC 3: Gọi Gemini (TRỰC TIẾP từ frontend) ═══
-    AI->>G: POST /v1beta/models/gemini-2.5-flash-preview:generateContent
+    AI->>G: POST /v1beta/models/gemini-3.5-flash-lite:generateContent
     Note over AI,G: Body: { contents: [{ parts: [{ text: prompt }] }],<br/>generationConfig: { response_mime_type: "application/json" } }
     
     G-->>AI: { candidates: [{ content: { parts: [{ text: "{...JSON...}" }] } }] }
@@ -1472,7 +1475,7 @@ sequenceDiagram
 >
 > Tại `AISecurityHelp.vue` (L294–L305):
 > ```javascript
-> const model = "gemini-2.5-flash-preview-09-2025";
+> const model = "gemini-3.5-flash-lite";
 > const geminiUrl = `https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent?key=${import.meta.env.VITE_API_GEMINI}`;
 > const aiResponse = await fetch(geminiUrl, {
 >     method: 'POST',

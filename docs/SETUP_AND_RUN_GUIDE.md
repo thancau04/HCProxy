@@ -1,6 +1,6 @@
-# 🚀 HƯỚNG DẪN CÀI ĐẶT & KHỞI CHẠY DỰ ÁN CPROXY
+# 🚀 HƯỚNG DẪN CÀI ĐẶT & KHỞI CHẠY DỰ ÁN HCPROXY (CPROXY CLIENT)
 
-Tài liệu này hướng dẫn chi tiết cách thiết lập môi trường từ con số 0 (Zero to Hero) và các bước khởi chạy hàng ngày cho hệ thống **CProxy** bao gồm: **Backend .NET 8**, **Tunneling ngrok**, **Frontend Web (Vue 3)** và **Ứng dụng Mobile Android (Capacitor)**.
+Tài liệu này hướng dẫn chi tiết cách thiết lập môi trường từ con số 0 (Zero to Hero) và các bước khởi chạy hàng ngày cho hệ thống **HCProxy** (ứng dụng client **CProxy**) bao gồm: **Backend .NET 8**, **Tunneling ngrok**, **Frontend Web (Vue 3)** và **Ứng dụng Mobile Android (Capacitor)**.
 
 ---
 
@@ -25,7 +25,7 @@ graph LR
     end
 
     subgraph "Gateway / Internet"
-        C["🌐 ngrok Static Tunnel<br/>(heroism-kilogram-matchbook.ngrok-free.dev)"]
+        C["🌐 ngrok Static Tunnel<br/>(<YOUR_NGROK_DOMAIN>.ngrok-free.dev)"]
     end
 
     subgraph "Local Host"
@@ -41,7 +41,7 @@ graph LR
     D --> F
 ```
 
-- **Domain tĩnh ngrok**: `heroism-kilogram-matchbook.ngrok-free.dev`
+- **Domain tĩnh ngrok**: `<YOUR_NGROK_DOMAIN>.ngrok-free.dev`
 - **Backend Port**: `5243`
 - **Frontend Port**: `8080`
 - Nhờ ngrok HTTPS, thiết bị Android hoặc máy tính bên ngoài không cần chung mạng WiFi/LAN, không bị chặn bởi tường lửa Windows hay tường lửa nhà mạng.
@@ -56,7 +56,7 @@ Trước khi bắt đầu, hãy đảm bảo máy tính đã cài đặt các c�
 | :--- | :--- | :--- | :--- |
 | **.NET SDK** | `8.0.x` | Chạy Backend API & Proxy Engine | `dotnet --version` |
 | **Node.js & npm** | Node `18.x` hoặc `20.x` | Quản lý gói & chạy Frontend Vite | `node -v` & `npm -v` |
-| **ngrok** | v3.x *(Đã có sẵn `ngrok.exe` tại thư mục gốc)* | Mở tunnel HTTPS kết nối ra ngoài | `.\ngrok.exe version` |
+| **ngrok** | `v3.31+` *(Cài từ [ngrok.com/download](https://ngrok.com/download) và thêm vào `PATH`)* | Mở tunnel HTTPS kết nối ra ngoài | `ngrok version` |
 | **Java JDK** | JDK 17 hoặc JDK 21 | Build ứng dụng Android (Gradle) | `java -version` |
 | **Android SDK & ADB** | SDK Platform-Tools 34+ | Đồng bộ và cài đặt APK lên điện thoại | `adb version` |
 
@@ -67,15 +67,14 @@ Trước khi bắt đầu, hãy đảm bảo máy tính đã cài đặt các c�
 Thực hiện các bước này khi bạn clone dự án về máy mới hoặc thiết lập lại môi trường:
 
 ### Bước 3.1: Thiết lập Authtoken cho ngrok
-Mở PowerShell tại thư mục gốc dự án (`CProxy`):
+Mở PowerShell tại thư mục gốc dự án (`HCProxy/`):
 ```powershell
-cd ./CProxy
-.\ngrok.exe config add-authtoken <YOUR_NGROK_AUTHTOKEN>
+ngrok config add-authtoken <YOUR_NGROK_AUTHTOKEN>
 ```
 
 ### Bước 3.2: Khôi phục và build Backend
 ```powershell
-cd ./CProxy/ProxyServer/ProxyServer
+cd ProxyServer/ProxyServer
 dotnet restore
 dotnet build
 ```
@@ -83,14 +82,14 @@ dotnet build
 
 ### Bước 3.3: Cài đặt thư viện Frontend
 ```powershell
-cd ./CProxy/proxy-app
+cd ProxyApp
 npm install
 ```
 
-### Bước 3.4: Kiểm tra biến môi trường Frontend (`proxy-app/.env`)
-Mở file `proxy-app/.env` và đảm bảo có cấu hình chính xác:
+### Bước 3.4: Tạo & cấu hình biến môi trường Frontend (`ProxyApp/.env`)
+Sao chép từ file mẫu `ProxyApp/.env.example` thành `ProxyApp/.env` và điền thông số thực tế (file `.env` đã được `.gitignore` loại trừ khỏi Git):
 ```properties
-VITE_API_BASE_URL=https://heroism-kilogram-matchbook.ngrok-free.dev/api
+VITE_API_BASE_URL=https://<YOUR_NGROK_DOMAIN>.ngrok-free.dev/api
 VITE_API_GEMINI=<YOUR_GEMINI_API_KEY>
 ```
 
@@ -101,16 +100,16 @@ VITE_API_GEMINI=<YOUR_GEMINI_API_KEY>
 Để hệ thống hoạt động thông suốt, bạn cần chạy đồng thời **Backend**, **ngrok Tunnel** và **Frontend** (hoặc mở App trên điện thoại).
 
 ### Cách 1: Khởi động nhanh bằng 1 câu lệnh PowerShell (Khuyên dùng)
-Mở cửa sổ PowerShell và chạy lệnh sau (hệ thống sẽ tự động bật 2 cửa sổ nền riêng biệt cho Backend và ngrok):
+Mở cửa sổ PowerShell tại thư mục gốc `HCProxy/` và chạy lệnh sau (hệ thống sẽ tự động bật 2 cửa sổ nền riêng biệt cho Backend và ngrok):
 
 ```powershell
-Start-Process powershell -ArgumentList "-NoExit", "-Command", "cd './CProxy/ProxyServer/ProxyServer'; Write-Host '>>> DANG CHAY BACKEND KESTREL :5243 <<<' -ForegroundColor Green; dotnet run --launch-profile 'http'"
-Start-Process powershell -ArgumentList "-NoExit", "-Command", "cd './CProxy'; Write-Host '>>> DANG CHAY NGROK TUNNEL <<<' -ForegroundColor Cyan; .\ngrok.exe http --domain=heroism-kilogram-matchbook.ngrok-free.dev 5243 --host-header=rewrite"
+Start-Process powershell -ArgumentList "-NoExit", "-Command", "cd './ProxyServer/ProxyServer'; Write-Host '>>> DANG CHAY BACKEND KESTREL :5243 <<<' -ForegroundColor Green; dotnet run --launch-profile 'http'"
+Start-Process powershell -ArgumentList "-NoExit", "-Command", "Write-Host '>>> DANG CHAY NGROK TUNNEL <<<' -ForegroundColor Cyan; ngrok http --domain=<YOUR_NGROK_DOMAIN>.ngrok-free.dev 5243 --host-header=rewrite"
 ```
 
 Sau đó, nếu bạn muốn mở giao diện Web trên máy tính:
 ```powershell
-cd ./CProxy/proxy-app
+cd ProxyApp
 npm run dev
 ```
 
@@ -120,21 +119,20 @@ npm run dev
 
 #### Terminal 1: Khởi động Backend ASP.NET Core
 ```powershell
-cd ./CProxy/ProxyServer/ProxyServer
+cd ProxyServer/ProxyServer
 dotnet run --launch-profile "http"
 ```
 > **Dấu hiệu thành công:** Terminal hiển thị `Now listening on: http://0.0.0.0:5243`.
 
 #### Terminal 2: Khởi động ngrok Tunnel
 ```powershell
-cd ./CProxy
-.\ngrok.exe http --domain=heroism-kilogram-matchbook.ngrok-free.dev 5243 --host-header=rewrite
+ngrok http --domain=<YOUR_NGROK_DOMAIN>.ngrok-free.dev 5243 --host-header=rewrite
 ```
-> **Dấu hiệu thành công:** Trạng thái ngrok là `online` và hiển thị `Forwarding https://heroism-kilogram-matchbook.ngrok-free.dev -> http://localhost:5243`.
+> **Dấu hiệu thành công:** Trạng thái ngrok là `online` và hiển thị `Forwarding https://<YOUR_NGROK_DOMAIN>.ngrok-free.dev -> http://localhost:5243`.
 
 #### Terminal 3: Khởi động Frontend Web (Dev Server)
 ```powershell
-cd ./CProxy/proxy-app
+cd ProxyApp
 npm run dev
 ```
 > **Dấu hiệu thành công:** Trình duyệt truy cập được tại `http://localhost:8080`.
@@ -155,10 +153,10 @@ Khi bạn sửa đổi code giao diện (Vue, CSS, HTML, logic JS) và muốn c�
   *(Thiết bị phải hiển thị dạng `xxxxxx device`)*.
 
 ### Thực hiện Build & Cài đặt tự động:
-Mở PowerShell tại thư mục `proxy-app` và chạy chuỗi lệnh sau:
+Mở PowerShell tại thư mục gốc `HCProxy/` và chạy chuỗi lệnh sau:
 
 ```powershell
-cd ./CProxy/proxy-app
+cd ProxyApp
 
 # 1. Build bundle web production
 npm run build
@@ -176,7 +174,7 @@ adb install -r -t "app\build\outputs\apk\debug\app-debug.apk"
 ```
 
 > **Vị trí file APK xuất xưởng:**  
-> `./CProxy/proxy-app/android/app/build/outputs/apk/debug/app-debug.apk`
+> `ProxyApp/android/app/build/outputs/apk/debug/app-debug.apk`
 
 ---
 
@@ -191,8 +189,8 @@ adb install -r -t "app\build\outputs\apk\debug\app-debug.apk"
 
 ### 🔌 Backend API & Swagger:
 - **Swagger UI (Local)**: [http://localhost:5243/swagger](http://localhost:5243/swagger)
-- **Swagger UI (Public qua ngrok)**: [https://heroism-kilogram-matchbook.ngrok-free.dev/swagger](https://heroism-kilogram-matchbook.ngrok-free.dev/swagger)
-- **API Endpoint Base**: `https://heroism-kilogram-matchbook.ngrok-free.dev/api`
+- **Swagger UI (Public qua ngrok)**: `https://<YOUR_NGROK_DOMAIN>.ngrok-free.dev/swagger`
+- **API Endpoint Base**: `https://<YOUR_NGROK_DOMAIN>.ngrok-free.dev/api`
 
 ---
 
@@ -209,7 +207,7 @@ adb install -r -t "app\build\outputs\apk\debug\app-debug.apk"
 
 ### 2. Trang web ngrok hiển thị cảnh báo `ngrok free warning interstitial`
 - **Nguyên nhân:** Gói ngrok miễn phí tự động chèn trang HTML trung gian yêu cầu click "Visit Site".
-- **Khắc phục:** File `proxy-app/src/utils/api.js` đã được tích hợp sẵn header:
+- **Khắc phục:** File `ProxyApp/src/utils/api.js` đã được tích hợp sẵn header:
   ```javascript
   headers: {
     'ngrok-skip-browser-warning': 'true',
@@ -234,5 +232,5 @@ adb install -r -t "app\build\outputs\apk\debug\app-debug.apk"
   1. Terminal `dotnet run` có đang chạy bình thường không?
   2. Terminal `ngrok` có báo `Session Status: online` không?
   3. Thử mở trình duyệt trên điện thoại truy cập:
-     `https://heroism-kilogram-matchbook.ngrok-free.dev/swagger`
+     `https://<YOUR_NGROK_DOMAIN>.ngrok-free.dev/swagger`
      Nếu mở được Swagger trên điện thoại tức là đường truyền mạng thông suốt 100%.
