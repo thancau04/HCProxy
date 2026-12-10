@@ -1,2 +1,31 @@
-version: '3.8'
+# ==============================================================================
+# HCProxy — Phase 2 Database Development Stack (PostgreSQL 16)
+# Note: Phase 1 MVP runs zero-config on SQLite (ProxyServer/ProxyServer/proxy.db).
+# Run from repo root:
+#   docker compose -f deploy/docker-compose.yml up -d
+# ==============================================================================
+
 services:
+  postgres:
+    image: postgres:16-alpine
+    container_name: hcproxy-postgres
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER:-hcproxy}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-changeme_local_dev}
+      POSTGRES_DB: ${POSTGRES_DB:-hcproxy}
+    ports:
+      - "5432:5432"
+    volumes:
+      - hcproxy_pgdata:/var/lib/postgresql/data
+      - ../database/schema.sql:/docker-entrypoint-initdb.d/01_schema.sql:ro
+      - ../database/seeds/001_initial_seed.sql:/docker-entrypoint-initdb.d/02_seed.sql:ro
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER:-hcproxy} -d ${POSTGRES_DB:-hcproxy}"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
+volumes:
+  hcproxy_pgdata:
+    driver: local
