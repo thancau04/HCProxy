@@ -234,9 +234,9 @@ Orchestrator **bắt buộc** kiểm tra trước khi giao tác vụ:
 
 | Subagent | Tệp cấu hình |
 | --- | --- |
-| 🎨 Frontend Specialist | [`.antigravity/subagents/frontend-specialist.md`](file:///c:/Users/Administrator/Desktop/HCProxy/.antigravity/subagents/frontend-specialist.md) |
-| ⚙️ Backend & DB Specialist | [`.antigravity/subagents/backend-specialist.md`](file:///c:/Users/Administrator/Desktop/HCProxy/.antigravity/subagents/backend-specialist.md) |
-| 🔧 DevOps & Security Specialist | [`.antigravity/subagents/devops-specialist.md`](file:///c:/Users/Administrator/Desktop/HCProxy/.antigravity/subagents/devops-specialist.md) |
+| 🎨 Frontend Specialist | [`../.antigravity/subagents/frontend-specialist.md`](../.antigravity/subagents/frontend-specialist.md) |
+| ⚙️ Backend & DB Specialist | [`../.antigravity/subagents/backend-specialist.md`](../.antigravity/subagents/backend-specialist.md) |
+| 🔧 DevOps & Security Specialist | [`../.antigravity/subagents/devops-specialist.md`](../.antigravity/subagents/devops-specialist.md) |
 
 ---
 

@@ -15,69 +15,71 @@
 | **Tên dự án**      | HCProxy                                                                 |
 | **Mô tả**          | Hệ thống điều phối, quản trị và kiểm soát proxy đa giao thức           |
 | **Kiến trúc**      | Monorepo — Frontend SPA + Backend API + Database migrations             |
-| **Thư mục gốc**    | `C:\Users\Administrator\Desktop\HCProxy\`                               |
+| **Thư mục gốc**    | `HCProxy/` (thư mục gốc Monorepo)                                       |
 
 ### 1.2 Cấu trúc Thư mục Chuẩn
 
 ```
 HCProxy/                          ← Thư mục gốc Monorepo (chứa .git duy nhất)
 │
-├── ProxyApp/                     ← Client SPA & Hybrid Mobile App
+├── ProxyApp/                     ← Client SPA & Hybrid Mobile App (Vue 3 + Capacitor 6)
 │   ├── src/
-│   │   ├── assets/               ← Tài nguyên tĩnh (hình ảnh, icon, font)
-│   │   ├── components/           ← Vue 3 components tái sử dụng
-│   │   ├── composables/          ← Composition API hooks chia sẻ logic
-│   │   ├── layouts/              ← Layout wrappers (MainLayout, AuthLayout)
-│   │   ├── pages/                ← Page-level components (ánh xạ route)
+│   │   ├── assets/               ← Tài nguyên tĩnh (logo.png, main.css, styles/theme.css)
+│   │   ├── components/           ← Vue 3 components (AISecurityHelp, CreateProxy, ProxyConfig, ServerInfo, ...)
+│   │   ├── composables/          ← Composition API hooks (useConnectivity.js)
 │   │   ├── router/               ← Vue Router — định tuyến & navigation guards
-│   │   ├── stores/               ← Pinia stores — quản lý trạng thái tập trung
-│   │   ├── utils/                ← Tiện ích dùng chung (api.js, formatters, helpers)
-│   │   └── App.vue               ← Root component
-│   ├── public/                   ← Tài nguyên công khai (favicon, manifest)
+│   │   ├── store/                ← Pinia store (index.js — useAuthStore với @capacitor/preferences)
+│   │   ├── utils/                ← Tiện ích dùng chung (api.js, errors.js, safeApiCall.js)
+│   │   ├── views/                ← Page views (AppDashboard, PoolProxyManager, AdminConfig, UserLogin, UserRegister)
+│   │   ├── App.vue               ← Root component
+│   │   └── main.js               ← Application entry point
+│   ├── android/                  ← Dự án Android Native đồng bộ qua Capacitor 6
 │   ├── index.html                ← Entry point HTML
-│   ├── vite.config.js            ← Cấu hình Vite bundler
+│   ├── capacitor.config.json     ← Cấu hình Capacitor (appName: CProxy)
+│   ├── vite.config.js            ← Cấu hình Vite bundler (port 8080)
 │   ├── tailwind.config.js        ← Cấu hình Tailwind CSS
+│   ├── .env.example              ← Mẫu biến môi trường (commit-safe)
 │   └── package.json              ← Dependencies & scripts
 │
-├── ProxyServer/                  ← Core Engine & RESTful API Backend
-│   ├── Controllers/              ← API Controllers (REST endpoints)
-│   ├── Models/                   ← Entity models & DTOs
-│   ├── Services/                 ← Business logic layer
-│   ├── Middleware/               ← Custom middleware (Auth, Logging, ErrorHandling)
-│   ├── Helpers/                  ← Utility classes (JWT generator, Hasher)
-│   ├── Program.cs                ← Application entry point & DI container
-│   ├── appsettings.json          ← Cấu hình runtime (non-secret)
-│   ├── appsettings.Example.json  ← Mẫu cấu hình (commit-safe)
-│   └── ProxyServer.csproj        ← Project file (.NET)
+├── ProxyServer/                  ← Core Engine & RESTful API Backend (.NET 8)
+│   ├── ProxyServer.sln           ← Visual Studio / .NET Solution file
+│   └── ProxyServer/
+│       ├── Controllers/          ← REST API Controllers (ProxyController.cs)
+│       ├── Data/                 ← EF Core DbContext & entities (ProxyDbContext.cs)
+│       ├── Migrations/           ← EF Core SQLite migrations
+│       ├── Services/             ← ProxyManager, ProxyService, ProxyConfig, ProxyLogger, MeteredStream
+│       ├── Properties/           ← launchSettings.json (Kestrel :5243)
+│       ├── Program.cs            ← Application entry point & DI container
+│       ├── appsettings.json      ← Cấu hình runtime (non-secret)
+│       ├── appsettings.Example.json ← Mẫu cấu hình (commit-safe)
+│       └── ProxyServer.csproj    ← Project file (.NET 8.0)
 │
-├── database/                     ← Quản lý lược đồ PostgreSQL
-│   ├── migrations/               ← Tệp SQL migration đánh số thứ tự
+├── database/                     ← Lược đồ PostgreSQL (Phase 2 Cluster Scale)
+│   ├── migrations/               ← Tệp SQL migration đánh số 001–004 (UP / DOWN)
 │   ├── schema.sql                ← Full schema snapshot hiện tại
-│   └── seed.sql                  ← Dữ liệu mẫu khởi tạo
+│   └── seeds/001_initial_seed.sql← Dữ liệu mẫu khởi tạo
 │
-├── docs/                         ← Tài liệu kỹ thuật & thiết kế
-│   ├── architecture/             ← Sơ đồ kiến trúc hệ thống
-│   ├── mockups/                  ← Mockup giao diện UI/UX
-│   └── specs/                    ← Đặc tả tính năng chi tiết
+├── deploy/                       ← Cấu hình triển khai & container (docker-compose.yml)
+├── docs/                         ← Tài liệu kỹ thuật, PRD, QA, Demo & thiết kế UI (`docs/ui/`)
+├── skills/ & .agent/skills/      ← Thư viện SOP & quy chuẩn cho AI Agent
+├── subagents/ & .antigravity/    ← Ma trận điều phối & cấu hình 3 subagents chuyên trách
+├── test/                         ← Kịch bản kiểm thử traffic (`random_curl_proxy.bat`)
 │
-├── skills/                       ← Quy trình SOP chuẩn cho tác vụ chuyên biệt
-│   └── <tên-skill>/
-│       └── skill.md              ← Hướng dẫn thực thi skill
-│
-├── .gitignore                    ← Quy tắc loại trừ file khỏi Git
-├── .env.example                  ← Mẫu biến môi trường (commit-safe)
+├── .gitignore                    ← Quy tắc loại trừ secret & build artifacts khỏi Git
+├── ngrok.example.yml             ← Mẫu cấu hình ngrok tunnel (commit-safe)
 ├── AGENT.md                      ← ⭐ TỆP NÀY — Quy chuẩn vận hành
-└── README.md                     ← Giới thiệu tổng quan dự án
+├── PROJECT_CONTEXT.md            ← Tài liệu chuyển giao & ngữ cảnh dự án
+└── README.md                     ← Giới thiệu tổng quan dự án & Demo
 ```
 
 ### 1.3 Technology Stack
 
-| Tầng          | Công nghệ                                                                          |
-| ------------- | ----------------------------------------------------------------------------------- |
-| **Frontend**  | Vue 3 (Composition API, `<script setup>`), Vite, Tailwind CSS, Pinia, Vue Router    |
-| **Backend**   | ASP.NET Core, Kestrel (port `5243`), ngrok tunnel (test ngoại mạng)                 |
-| **Database**  | PostgreSQL, SQL migration thủ công                                                  |
-| **Auth**      | JWT Bearer (stateless), BCrypt/Argon2 password hashing                              |
+| Tầng          | Công nghệ                                                                                          |
+| ------------- | -------------------------------------------------------------------------------------------------- |
+| **Frontend**  | Vue 3 (Composition API, `<script setup>`), Vite 5, Tailwind CSS, Pinia, Vue Router 4, Capacitor 6 |
+| **Backend**   | ASP.NET Core 8.0, Kestrel (port `5243`), custom `TcpListener` Engine, ngrok tunnel                 |
+| **Database**  | SQLite + EF Core (Phase 1 MVP) / PostgreSQL SQL Migrations (Phase 2 Scale — xem ADR trong `README.md`) |
+| **Auth**      | Bearer Token / GUID session + BCrypt (`BCrypt.Net-Next`), Phase 2 nâng cấp JWT TTL                 |
 
 ---
 
