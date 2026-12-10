@@ -42,9 +42,9 @@
 
 ## 🎬 Video Demo
 
-[![HCProxy End-to-End Video Demo](https://img.youtube.com/vi/GL0cfxOuehc/hqdefault.jpg)](https://youtu.be/GL0cfxOuehc)
+https://github.com/user-attachments/assets/30bb91ff-487c-4017-ac82-ec15a1f987f8
 
-* **Link xem trực tiếp trên YouTube:** https://youtu.be/GL0cfxOuehc *(Thời lượng 05:56 — Demo điều khiển Proxy trên thiết bị Android thật qua ngrok tunnel, cấu hình nóng Whitelist/Blacklist không cần restart, xem Live Logs & AI Security Analysis).*
+* **Bản Full HD 1080p trên YouTube:** https://youtu.be/GL0cfxOuehc *(Thời lượng 05:56 — Demo điều khiển Proxy trên thiết bị Android thật qua ngrok tunnel, cấu hình nóng Whitelist/Blacklist không cần restart, xem Live Logs & AI Security Analysis).*
 
 ---
 
