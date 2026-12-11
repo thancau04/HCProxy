@@ -1,7 +1,7 @@
 # 📋 BÁO CÁO KIẾN TRÚC & ĐẶC TẢ TOÀN DIỆN MÃ NGUỒN HỆ THỐNG CPROXY
 
 **Dự án:** CProxy – Hệ thống Quản trị & Điều phối Proxy Server Đa Cổng (Multi-Port Proxy Management System)  
-**Học phần / Ngữ cảnh:** Đồ án Thực tập Doanh nghiệp  
+**Học phần / Ngữ cảnh:** Chuyên đề 4: AI Product (HCProxy)  
 **Phiên bản tài liệu:** v2.0 (Kiểm toán & Đồng bộ mã nguồn thực tế)  
 **Vai trò thực hiện:** Senior Software Architect & Code Auditor  
 **Trạng thái hệ thống:** Đã kiểm tra & xác minh chéo toàn diện (Fact-Checked 100%)
@@ -132,14 +132,12 @@ graph TD
 </ItemGroup>
 ```
 
-### 2.3 Công Cụ Kiểm Thử & Tiện Ích (`test/`)
+### 2.3 Công Cụ Kiểm Thử & Bộ Kịch Bản QA (`test/` & `docs/`)
 
-| File kiểm thử | Định dạng / Ngôn ngữ | Số dòng (LOC) | Chức năng thực tế |
-|---|---|---|---|
-| `test/random_curl_proxy.bat` | Windows Batch Script | 83 dòng | Script tương tác menu: cấu hình `IP:PORT`, thực hiện 3–5 request ngẫu nhiên kiểm tra website an toàn / nhạy cảm qua `curl -x` |
-| `test/test_meta.json` | JSON Metadata | 7 dòng | Lưu trữ định danh người dùng test (`qa_bot_5231`), UserId `16`, Port `27632`, Token kiểm thử |
-| `test/e2e_test_runner.ps1` | PowerShell Script | 0 byte | Placeholder cho bộ test tự động (chưa triển khai mã) |
-| `test/verify_db_integrity.py` | Python Script | 0 byte | Placeholder cho kiểm tra tính toàn vẹn CSDL (chưa triển khai mã) |
+| File kiểm thử | Định dạng / Ngôn ngữ | Vai trò thực tế |
+|---|---|---|
+| `test/random_curl_proxy.bat` | Windows Batch Script | Script tương tác menu (83 dòng): cấu hình `IP:PORT`, thực hiện 3–5 request ngẫu nhiên kiểm tra website an toàn / bị chặn qua `curl -x` |
+| `docs/QA_MOBILE_TEST_CHECKLIST.md` | Markdown QA Matrix | Bộ kịch bản kiểm thử Auth/RBAC, Hot-reload Rules, Network Resilience và cổng kiểm chứng build/security *(các file placeholder 0B & `test_meta.json` cũ đã được dọn khỏi Git)* |
 
 ---
 
@@ -533,22 +531,22 @@ Dựa trên kết quả kiểm toán mã nguồn phục vụ đồ án, lộ tr�
 
 ```mermaid
 graph TD
-    subgraph "Giai đoạn 1: Chuẩn Hóa Bảo Mật & RESTful (Tuần 1 - 2)"
+    subgraph "Giai đoạn 1: Chuẩn Hóa Bảo Mật & RESTful (Phase 2 Security)"
         P1A["Đổi Login/Register sang POST Body"]
-        P1B["Chuyển Token sang Header Authorization"]
+        P1B["Loại bỏ hoàn toàn query token, giữ JWT Header"]
         P1C["Khóa chặt CORS Policy theo Origin"]
-        P1D["Làm sạch Secrets khỏi Git & Documentation"]
+        P1D["Chuyển sang JWT TTL + Refresh Token"]
     end
 
-    subgraph "Giai đoạn 2: Tối Ưu Mã Nguồn & Hiệu Năng (Tuần 3 - 4)"
-        P2A["Xóa 961 dòng dead code trong ProxyManager.cs"]
-        P2B["Gỡ bỏ file rác Vuetify & tinh giản package.json"]
+    subgraph "Giai đoạn 2: Tối Ưu Hạ Tầng & Hiệu Năng"
+        P2A["Chuyển runtime từ SQLite sang PostgreSQL"]
+        P2B["Tích hợp Pinia store & UI v2 Dark/OLED"]
         P2C["Cấu hình Connection Timeout & Bộ nhớ đệm DNS"]
         P2D["Nâng cấp Buffer từ 4KB lên Dynamic Buffer"]
     end
 
-    subgraph "Giai đoạn 3: Tự Động Hóa & Đóng Gói (Tuần 5 - 6)"
-        P3A["Hoàn thiện e2e_test_runner.ps1 kiểm thử tự động"]
+    subgraph "Giai đoạn 3: Tự Động Hóa & Đóng Gói"
+        P3A["Viết bộ kiểm thử tự động E2E / CI"]
         P3B["Đóng gói Backend thành Docker Container"]
         P3C["Hỗ trợ giao thức SOCKS5 (RFC 1928)"]
         P3D["Tích hợp xác thực Proxy-Authorization trên cổng"]
@@ -570,7 +568,7 @@ graph TD
 
 Hệ thống **CProxy** là một giải pháp quản lý máy chủ proxy đa cổng hoàn chỉnh, kết hợp nhuần nhuyễn giữa kiến trúc dịch vụ backend hiệu năng cao (.NET 8 raw sockets) và giao diện điều khiển hiện đại, trực quan (Vue 3 + Capacitor Android). 
 
-Mặc dù còn tồn tại một số nợ kỹ thuật từ giai đoạn thử nghiệm (mã nguồn cũ bị chú thích, phương thức HTTP GET dùng cho tác vụ thay đổi dữ liệu, khóa token cần được chuẩn hóa), toàn bộ các tính năng cốt lõi về **tạo cổng, khởi động/dừng listener, lọc whitelist/blacklist, giới hạn thời gian, kiểm soát hạn mức băng thông và ngắt kết nối tự động** đều hoạt động chuẩn xác, ổn định và đáp ứng xuất sắc các tiêu chí kỹ thuật của một **Đồ án Thực tập Doanh nghiệp**.
+Mặc dù vẫn còn một số hạng mục nâng cấp cho Phase 2 (chuẩn hóa hoàn toàn HTTP POST cho Auth, JWT có TTL, CORS theo whitelist và đóng gói PostgreSQL/Docker), toàn bộ các tính năng cốt lõi về **tạo cổng, khởi động/dừng listener, lọc whitelist/blacklist, giới hạn thời gian, kiểm soát hạn mức băng thông và ngắt kết nối tự động** đều hoạt động chuẩn xác, ổn định và đáp ứng đầy đủ các tiêu chí kỹ thuật của **học phần Chuyên đề 4: AI Product**.
 
 ---
 *Tài liệu kỹ thuật được rà soát, kiểm toán và nghiệm thu theo cấu trúc mã nguồn thực tế của dự án CProxy.*

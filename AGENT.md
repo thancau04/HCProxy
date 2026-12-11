@@ -161,7 +161,7 @@ Các thư mục và tệp sau **KHÔNG ĐƯỢC chỉnh sửa trực tiếp** b�
 | Quy tắc                        | Chi tiết                                                                              |
 | ------------------------------- | ------------------------------------------------------------------------------------- |
 | **Component API**               | Bắt buộc sử dụng Vue 3 Composition API với cú pháp `<script setup>`                  |
-| **State Management**            | Quản lý trạng thái tập trung qua **Pinia store** (`src/stores/`)                     |
+| **State Management**            | Quản lý trạng thái tập trung qua **Pinia store** (`src/store/`)                      |
 | **Routing**                     | Định tuyến qua **Vue Router** (`src/router/`), bao gồm navigation guards cho auth    |
 | **Composables**                 | Logic tái sử dụng đặt trong `src/composables/` theo naming `use<Feature>.js`          |
 | **Naming Convention**           | Components: `PascalCase` — Files: `PascalCase.vue` — Stores: `use<Name>Store.js`     |

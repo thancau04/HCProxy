@@ -19,7 +19,7 @@
 }
 
 /* =========================================
-   1. GLOBAL RESET & VUETIFY OVERRIDES
+   1. GLOBAL RESET & INPUT OVERRIDES
    ========================================= */
 body, .v-application {
     font-family: 'Inter', sans-serif !important;
@@ -39,7 +39,7 @@ a:hover {
     text-decoration: underline;
 }
 
-/* Override Vuetify Input (Làm phẳng, bỏ bóng) */
+/* Flat Input Style Override (Làm phẳng, bỏ bóng) */
 .v-field__outline {
     --v-field-border-color: var(--border) !important;
 }
